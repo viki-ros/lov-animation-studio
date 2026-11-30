@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LOV Studio — Motion Graph Deterministic Compositor (Sockets, Occlusion & Color Match)</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #141822; }
+  canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+// ============================================================================
+// LOV Motion Graph Compositor — Deterministic Zero-Diffusion Runtime
+// - Pose-Locked 2-Frame Seams + Cached Transition Clips (Zero Ghosting!)
+// - Precise Hand-Socket Object Attachment & Smooth Handoff
+// - Depth-Sorted Actors + True Foreground Foliage Occlusion
+// - Environmental Colour Matching, Warm Key Rim Light & Dynamic Contact Shadows
+// ============================================================================
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+let SCENE = null;
+const BG_IMGS = {};
+const ASSET_FRAMES = {};
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+function evalTrack(keys, t, fallback) {
+  if (!keys || keys.length === 0) return fallback;
+  if (t <= keys[0].t) return keys[0];
+  if (t >= keys[keys.length - 1].t) return keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a.t && t <= b.t) {
+      const u = smoothstep((t - a.t) / Math.max(1e-4, b.t - a.t));
+      const out = {};
+      for (const k of Object.keys(a)) {
+        out[k] = (typeof a[k] === "number" && typeof b[k] === "number") ? lerp(a[k], b[k], u) : a[k];
+      }
+      return out;
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+function loadImg(url) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error("Failed to load " + url));
+    im.src = url;
+  });
+}
+
+function drawGlowingLantern(x, y, scale, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  const pulse = 0.88 + 0.12 * Math.sin(t * 5.2);
+  const gr = 78 * scale * pulse;
+  const gg = ctx.createRadialGradient(0, 0, 4, 0, 0, gr);
+  gg.addColorStop(0, "rgba(255, 238, 150, 0.94)");
+  gg.addColorStop(0.45, "rgba(255, 210, 100, 0.36)");
+  gg.addColorStop(1, "rgba(255, 210, 100, 0)");
+  ctx.fillStyle = gg;
+  ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.fill();
+
+  const rw = 15 * scale, rh = 21 * scale;
+  ctx.strokeStyle = "#4A311D"; ctx.lineWidth = 3.5 * scale;
+  ctx.beginPath(); ctx.arc(0, -rh, rw * 0.85, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = "#FFE88A";
+  ctx.beginPath(); ctx.roundRect(-rw, -rh, rw * 2, rh * 2, 7 * scale); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#6E4A28";
+  ctx.fillRect(-rw - 3, -rh - 4, rw * 2 + 6, 7);
+  ctx.fillRect(-rw - 3, rh - 3, rw * 2 + 6, 7);
+  ctx.restore();
+}
+
+function sampleClip(clip, t) {
+  const dur = Math.max(0.05, clip.end_s - clip.start_s);
+  const u = clamp((t - clip.start_s) / dur, 0, 1);
+  // Linear root velocity during walks (zero sliding!), smoothstep on short moves
+  let x = lerp(clip.x_start, clip.x_end, u);
+  const y = clip.y_ground;
+  const asset = SCENE.assets[clip.asset_id];
+  const frames = ASSET_FRAMES[clip.asset_id] || [];
+  const fps = (asset && asset.fps) || 24;
+  const reg = asset && asset.registration;
+  const registered = reg && reg.version === 2;
+  const clock = Math.max(0, t-clip.start_s) * (registered ? (clip.clock_rate ?? 1) : (clip.speed || 1));
+  const sample = clamp(clock * fps, 0, Math.max(0, frames.length-1));
+  const rawIdx = Math.floor(sample+1e-8);
+  const fIdx = clamp(rawIdx, 0, Math.max(0, frames.length - 1));
+  const fMeta = (asset && asset.frames && asset.frames[fIdx]) || { lift_px: 0 };
+  const sock = (asset && asset.hand_socket_norm) || [0.18, -0.36];
+  const drawSz = 520 * (clip.scale || 1.0);
+  const facing = (clip.facing || 1) >= 0 ? 1 : -1;
+  let anchorX = drawSz*0.5, anchorY = drawSz*0.92;
+  let spriteW = drawSz, spriteH = drawSz;
+  let lift = fMeta.lift_px || 0;
+  if (registered && frames[fIdx]) {
+    const unit = reg.display_height_px/reg.canonical_height_px*(clip.scale || 1);
+    const i = Math.floor(sample), j = Math.min(i+1, asset.frames.length-1);
+    const root = lerp(asset.frames[i].root_x_px, asset.frames[j].root_x_px, sample-i);
+    const first = asset.frames[0].root_x_px;
+    x = clip.x_start + (reg.root_mode === "walk" ? facing*unit*(root-first) : 0);
+    anchorX = (reg.root_mode === "stationary" ? reg.anchor_px[0] : root)*unit;
+    anchorY = reg.anchor_px[1]*unit;
+    spriteW = frames[fIdx].width*unit; spriteH = frames[fIdx].height*unit;
+    lift = (fMeta.lift_source_px || 0)*unit/(clip.scale || 1);
+  }
+  return {
+    img: frames[fIdx], anchorX, anchorY, spriteW, spriteH,
+    x, y,
+    scale: clip.scale || 1.0,
+    facing,
+    drawSz,
+    lift_px: lift,
+    handX: x + facing * sock[0] * drawSz,
+    handY: y + sock[1] * drawSz - lift * (clip.scale || 1.0),
+  };
+}
+
+function drawSpriteWithEnvLight(st, alpha, lighting) {
+  if (!st || !st.img || alpha <= 0.01) return;
+  const shRgb = (lighting && lighting.shadow_rgb) || [18, 20, 32];
+  const keyX = (lighting && lighting.key_light_xy && lighting.key_light_xy[0]) || 0.5;
+  const shDx = (0.5 - keyX) * 44;
+  const shScale = clamp(1.0 - (st.lift_px * st.scale) / 210, 0.32, 1.0);
+
+  // 1. Directional Grounded Contact Shadow
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(st.x + shDx * 0.4, st.y + 4);
+  const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, st.drawSz * 0.25 * shScale);
+  sg.addColorStop(0, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0.56)`);
+  sg.addColorStop(0.65, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0.22)`);
+  sg.addColorStop(1, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0)`);
+  ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.ellipse(0, 0, st.drawSz * 0.29 * shScale, 17 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // 2. Environment-Matched Transparent Sprite
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(st.x, st.y);
+  ctx.scale(st.facing, 1);
+  if (lighting && lighting.sprite_filter) ctx.filter = lighting.sprite_filter;
+  ctx.drawImage(st.img, -st.anchorX, -st.anchorY, st.spriteW, st.spriteH);
+  ctx.restore();
+
+  // 3. Subtle Warm Environmental Key Rim Halo (unifies sprite into twilight/sunset lighting!)
+  const kr = (lighting && lighting.key_light_rgb) || [245, 212, 148];
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.14;
+  ctx.globalCompositeOperation = "screen";
+  const rg = ctx.createRadialGradient(st.x, st.y - st.drawSz * 0.48, 12, st.x, st.y - st.drawSz * 0.48, st.drawSz * 0.48);
+  rg.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},0.85)`);
+  rg.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(st.x, st.y - st.drawSz * 0.48, st.drawSz * 0.48, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function evalActorAtTime(actor, t) {
+  const clips = actor.clips || [];
+  let active = [];
+  for (let i = 0; i < clips.length; i++) {
+    const c = clips[i];
+    const seam = c.seam_s || 0.08;
+    if (t >= c.start_s - 0.001 && t <= c.end_s + seam) {
+      let a = 1.0;
+      if (t > c.end_s && i < clips.length - 1) {
+        a = clamp(1.0 - (t - c.end_s) / Math.max(0.02, seam), 0, 1);
+      } else if (i > 0 && t < c.start_s + seam) {
+        a = clamp((t - c.start_s) / Math.max(0.02, seam), 0, 1);
+      }
+      active.push({ st: sampleClip(c, t), alpha: a });
+    }
+  }
+  if (active.length === 0 && clips.length > 0) {
+    const fallback = t < clips[0].start_s ? clips[0] : clips[clips.length - 1];
+    active.push({ st: sampleClip(fallback, t), alpha: 1.0 });
+  }
+  const primary = active.reduce((best, cur) => (cur.alpha > best.alpha ? cur : best), active[0]).st;
+  return { actor_id: actor.actor_id, active, primary };
+}
+
+function drawAtmosphere(lighting, cam, t) {
+  const kr = (lighting && lighting.key_light_rgb) || [245, 215, 155];
+  const kx = ((lighting && lighting.key_light_xy && lighting.key_light_xy[0]) || 0.48) * 1920;
+  const ky = ((lighting && lighting.key_light_xy && lighting.key_light_xy[1]) || 0.28) * 1080;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < 3; i++) {
+    const bx = kx - 180 + i * 190 - cam.x * 0.18;
+    const pulse = 0.055 + 0.018 * Math.sin(t * 1.2 + i * 1.7);
+    const grd = ctx.createLinearGradient(bx, ky, bx - 220, 1080);
+    grd.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},${(pulse * 1.5).toFixed(3)})`);
+    grd.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.moveTo(bx - 42, 0); ctx.lineTo(bx + 70, 0);
+    ctx.lineTo(bx - 85, 1080); ctx.lineTo(bx - 295, 1080);
+    ctx.closePath(); ctx.fill();
+  }
+  for (let i = 0; i < 24; i++) {
+    const mx = ((i * 211 + t * (11 + (i % 5) * 3.5) - cam.x * 0.25) % 1960 + 1960) % 1960 - 20;
+    const my = 160 + ((i * 137) % 740) + Math.sin(t * 1.4 + i) * 22;
+    const a = 0.24 + 0.52 * Math.abs(Math.sin(t * 2.1 + i * 1.3));
+    const r = (i % 4 === 0) ? 5.2 : 3.0;
+    const mg = ctx.createRadialGradient(mx, my, 0.5, mx, my, r * 2.4);
+    mg.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},${a.toFixed(2)})`);
+    mg.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(mx, my, r * 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+window.loadScene = async function(scene) {
+  for (const actor of scene.actors || []) for (const clip of actor.clips || []) {
+    const asset = scene.assets[clip.asset_id];
+    if (asset.registration?.version === 2 &&
+        (Math.abs(asset.fps-scene.fps)>1e-6 || Math.abs((clip.speed ?? 1)-asset.playback_speed)>1e-6)) {
+      throw new Error("Registered motion requires exact-speed presentation frames at scene FPS");
+    }
+  }
+  SCENE = scene;
+  const loads = [];
+  const env = scene.environment || {};
+  for (const key of ["layer_far_url", "layer_mid_url", "layer_fore_url"]) {
+    if (env[key]) loads.push(loadImg(env[key]).then(im => { BG_IMGS[key] = im; }));
+  }
+  for (const [aid, ainfo] of Object.entries(scene.assets || {})) {
+    ASSET_FRAMES[aid] = new Array(ainfo.frames.length);
+    ainfo.frames.forEach((fm, idx) => {
+      loads.push(loadImg(ainfo.dir_url + "/" + fm.file).then(im => { ASSET_FRAMES[aid][idx] = im; }));
+    });
+  }
+  await Promise.all(loads);
+  window.renderFrame(0);
+};
+
+window.renderFrame = function(t) {
+  if (!SCENE) return;
+  const cam = evalTrack(SCENE.camera, t, { x: 0, y: 0, zoom: 1.04 });
+  const env = SCENE.environment || {};
+  const lighting = env.lighting || {};
+
+  ctx.clearRect(0, 0, 1920, 1080);
+
+  // Layer 1: Far Painted Backdrop (0.30x parallax)
+  if (BG_IMGS.layer_far_url) {
+    ctx.save();
+    const zFar = 1.0 + (cam.zoom - 1.0) * 0.55;
+    ctx.translate(960, 540); ctx.scale(zFar * 1.04, zFar * 1.04);
+    ctx.translate(-960 - cam.x * 0.30, -540 - cam.y * 0.30);
+    if (lighting.bg_filter) ctx.filter = lighting.bg_filter;
+    ctx.drawImage(BG_IMGS.layer_far_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  // Layer 2: Midground + Depth-Sorted Characters + Socket-Attached Props
+  ctx.save();
+  ctx.translate(960, 540); ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-960 - cam.x, -540 - cam.y);
+
+  if (BG_IMGS.layer_mid_url) {
+    ctx.save();
+    if (lighting.bg_filter) ctx.filter = lighting.bg_filter;
+    ctx.drawImage(BG_IMGS.layer_mid_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  const evals = (SCENE.actors || []).map(a => evalActorAtTime(a, t));
+  // Sort actors back-to-front by ground Y for natural depth occlusion!
+  evals.sort((a, b) => a.primary.y - b.primary.y);
+  const byId = {};
+  for (const ev of evals) {
+    byId[ev.actor_id] = ev.primary;
+    for (const item of ev.active) {
+      drawSpriteWithEnvLight(item.st, item.alpha, lighting);
+    }
+  }
+
+  // Precise Hand-Socket Object Attachment & Handoff!
+  const pr = SCENE.prop;
+  if (pr && pr.mode === "handoff" && byId[pr.from] && byId[pr.to]) {
+    const a = byId[pr.from], b = byId[pr.to];
+    let px = a.handX, py = a.handY + Math.sin(t * 4.5) * 4;
+    if (t >= pr.t_start && t <= pr.t_end) {
+      const u = smoothstep((t - pr.t_start) / Math.max(0.08, pr.t_end - pr.t_start));
+      px = lerp(a.handX, b.handX, u);
+      py = lerp(a.handY, b.handY, u) - Math.sin(u * Math.PI) * 28;
+    } else if (t > pr.t_end) {
+      px = b.handX; py = b.handY + Math.sin(t * 4.5) * 3;
+    }
+    drawGlowingLantern(px, py, 0.96, t);
+  } else if (pr && pr.mode === "attached" && byId[pr.holder]) {
+    const h = byId[pr.holder];
+    drawGlowingLantern(h.handX, h.handY + Math.sin(t * 4.5) * 3.5, 0.96, t);
+  }
+  ctx.restore();
+
+  // Volumetric Light Shafts & Drifting Fireflies
+  drawAtmosphere(lighting, cam, t);
+
+  // Layer 3: Foreground Framing Foliage Occlusion (1.32x parallax — characters pass BEHIND edge ferns!)
+  if (BG_IMGS.layer_fore_url) {
+    ctx.save();
+    const zFore = 1.0 + (cam.zoom - 1.0) * 1.15;
+    ctx.translate(960, 540); ctx.scale(zFore * 1.03, zFore * 1.03);
+    ctx.translate(-960 - cam.x * 1.32, -540 - cam.y * 1.20);
+    if (lighting.bg_filter) ctx.filter = lighting.bg_filter;
+    ctx.drawImage(BG_IMGS.layer_fore_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  if (lighting.mood_glaze) {
+    ctx.fillStyle = lighting.mood_glaze;
+    ctx.fillRect(0, 0, 1920, 1080);
+  }
+};
+</script>
+</body>
+</html>

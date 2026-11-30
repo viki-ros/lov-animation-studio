@@ -1,0 +1,182 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>The Stone Owl's Ascent</title>
+    <style>
+        body { margin: 0; background: #050a10; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        canvas { width: 1920px; height: 1080px; max-width: 100vw; max-height: 100vh; box-shadow: 0 0 50px rgba(0,0,0,0.5); background: #000; }
+    </style>
+</head>
+<body>
+<canvas id="filmCanvas" width="1920" height="1080"></canvas>
+<script>
+/**
+ * THE STONE OWL'S ASCENT
+ * A painterly, Ghibli-inspired short film rendered via Canvas 2D.
+ */
+
+const canvas = document.getElementById('filmCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- UTILS ---
+const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+// --- DRAWING HELPERS ---
+function drawGlow(ctx, x, y, radius, color) {
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// MANDATORY CONTRACT: Define the render function immediately and globally
+window.__RENDER_FRAME = function(t, duration) {
+    const progress = t / duration; // 0 to 1
+    
+    // Clear Canvas
+    ctx.clearRect(0, 0, 1920, 1080);
+
+    // --- CAMERA & STATE ---
+    let camX = 0, camY = 0;
+    let lanternPos = { x: 400, y: 850 };
+    let owlState = 'sleepy'; 
+    let wingSpread = 0.1;
+
+    if (progress < 0.35) { // Act 1: Glide/Discovery
+        camX = lerp(0, 200, progress / 0.35);
+        lanternPos.x = lerp(400, 800, progress / 0.35);
+        lanternPos.y = lerp(850, 750, progress / 0.35);
+    } else if (progress < 0.6) { // Act 2: The Awakening
+        camX = 200;
+        owlState = 'waking';
+        lanternPos.x = 800 + Math.sin(t * 2) * 15;
+        lanternPos.y = 750 + Math.cos(t * 2) * 10;
+    } else { // Act 3: The Ascent
+        camX = 200;
+        const ascentProg = (progress - 0.6) / 0.4;
+        camY = lerp(0, -500, easeInOutCubic(ascentProg));
+        owlState = 'flying';
+        wingSpread = 1.0 + Math.sin(t * 8) * 0.2;
+        lanternPos.x = 800 + Math.sin(t * 1) * 30;
+        lanternPos.y = lerp(750, 400, ascentProg);
+    }
+
+    ctx.save();
+    // Apply Camera Pan/Tilt (Center of screen is 960, 540)
+    ctx.translate(960 - camX, 540 - camY);
+
+    // --- 1. BACKGROUND: STARRY SKY & MIST ---
+    const skyGrad = ctx.createLinearGradient(0, -1000, 0, 1080);
+    skyGrad.addColorStop(0, '#02050a');
+    skyGrad.addColorStop(0.6, '#0a1a2f');
+    skyGrad.addColorStop(1, '#1a3a5a');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(-2000, -2000, 4000, 4000);
+
+    // Stars (Deterministic Seeded-ish)
+    ctx.fillStyle = "white";
+    for(let i=0; i<150; i++) {
+        const sx = (Math.sin(i * 123.45) * 0.5 + 0.5) * 4000 - 2000;
+        const sy = (Math.cos(i * 678.90) * 0.5 + 0.5) * 4000 - 2000;
+        const size = Math.abs(Math.sin(t + i)) * 2;
+        ctx.globalAlpha = 0.3 + Math.abs(Math.sin(t * 0.5 + i)) * 0.7;
+        ctx.beginPath();
+        ctx.arc(sx, sy, size, 0, Math.PI*2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // --- 2. DISTANT MOUNTAINS/CLIFFS (Painterly Silhouettes) ---
+    ctx.fillStyle = "#050a15";
+    ctx.beginPath();
+    ctx.moveTo(-1000, 1080);
+    for(let x= -1000; x < 3000; x += 100) {
+        const y = 700 + Math.sin(x * 0.002) * 150 + Math.cos(x * 0.005) * 50;
+        ctx.lineTo(x, y);
+    }
+    ctx.lineTo(3000, 1080);
+    ctx.fill();
+
+    // --- 3. THE STONE OWL (Mossy Geometry) ---
+    const owlX = 800;
+    const owlY = 750;
+    
+    ctx.save();
+    ctx.translate(owlX, owlY);
+    if (owlState === 'flying') {
+        ctx.rotate(Math.sin(t * 4) * 0.05); // Slight tilt in flight
+    }
+
+    // Wings
+    const drawWing = (side) => {
+        ctx.save();
+        ctx.scale(side, 1);
+        ctx.fillStyle = "#2d3e2f"; // Mossy stone color
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        // Wing articulation based on wingSpread and time
+        const flap = owlState === 'flying' ? Math.sin(t * 8) * 0.5 : 0;
+        const wWidth = 250 * wingSpread;
+        const wHeight = 150 + (flap * 50);
+        ctx.bezierCurveTo(wWidth*0.5, -wHeight, wWidth, -wHeight*0.5, wWidth, 0);
+        ctx.bezierCurveTo(wWidth*0.8, wHeight*0.5, wWidth*0.2, wHeight*0.3, 0, 20);
+        ctx.fill();
+        // Moss detail
+        ctx.strokeStyle = "#4a634d";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.restore();
+    };
+    drawWing(1);  // Right
+    drawWing(-1); // Left
+
+    // Body (Stone texture)
+    const bodyGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 80);
+    bodyGrad.addColorStop(0, "#4a5d4e");
+    bodyGrad.addColorStop(1, "#1e261f");
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 70, 90, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes (Glowing)
+    const eyeGlow = owlState === 'waking' ? Math.min(1, (t-4)/2) : 0;
+    if (eyeGlow > 0) {
+        drawGlow(ctx, -30, -30, 25 * eyeGlow, "rgba(255, 200, 50, 0.4)");
+        drawGlow(ctx, 30, -30, 25 * eyeGlow, "rgba(255, 200, 50, 0.4)");
+    }
+    ctx.fillStyle = "#ffcc33";
+    ctx.beginPath(); ctx.arc(-30, -30, 8 * eyeGlow, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(30, -30, 8 * eyeGlow, 0, Math.PI*2); ctx.fill();
+
+    ctx.restore(); // End Owl
+
+    // --- 4. THE LANTERN (Floating Light) ---
+    drawGlow(ctx, lanternPos.x, lanternPos.y, 120, "rgba(255, 150, 50, 0.3)");
+    ctx.fillStyle = "#ffaa33";
+    ctx.beginPath();
+    ctx.arc(lanternPos.x, lanternPos.y, 15, 0, Math.PI*2);
+    ctx.fill();
+    // Lantern frame
+    ctx.strokeStyle = "#442200";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(lanternPos.x - 15, lanternPos.y - 20, 30, 40);
+
+    // --- 5. ATMOSPHERIC MIST & FIREFLIES ---
+    for(let i=0; i<30; i++) {
+        const fx = (Math.sin(i * 55) * 0.5 + 0.5) * 4000 - 2000;
+        const fy = (Math.cos(i * 77) * 0.5 + 0.5) * 4000 - 2000;
+        const flicker = Math.abs(Math.sin(t * 3 + i));
+        drawGlow(ctx, fx, fy, 10 * flicker, `rgba(200, 255, 150, ${flicker * 0.6})`);
+    }
+
+    // Foreground Mist overlay
+    const mistGrad = ctx.createLinearGradient(0, 800, 0, 1080);
+    mistGrad.addColorStop(0, "rgba(20, 30, 40, 0)");
+    mistGrad.addColorStop(1, "rgba(10, 20

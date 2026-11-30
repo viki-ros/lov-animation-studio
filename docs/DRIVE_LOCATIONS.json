@@ -1,0 +1,143 @@
+{
+  "development_root": {
+    "id": "10iojGyR1atFppd2MLSo6l0eKWqAcNXyW",
+    "url": "https://drive.google.com/drive/folders/10iojGyR1atFppd2MLSo6l0eKWqAcNXyW"
+  },
+  "p02_v001": {
+    "id": "1CakunD03nZheh4eGZB3Sob5-Ba5XhKgj",
+    "url": "https://drive.google.com/drive/folders/1CakunD03nZheh4eGZB3Sob5-Ba5XhKgj",
+    "parent_id": "1vDI6qwDpXbWV2kzrOO0ygoFyz7JDX5Xc",
+    "name": "2026-11-28_P02_v001_PROVISIONALLY_ACCEPTED"
+  },
+  "index": {
+    "status": "verified",
+    "id": "1lHlcUMbqAwUT6k3KYik0AgoMM1y55Voa",
+    "url": "https://docs.google.com/document/d/1lHlcUMbqAwUT6k3KYik0AgoMM1y55Voa/edit",
+    "local_path": "docs/DEVELOPMENT_INDEX.md",
+    "parent_id": "10iojGyR1atFppd2MLSo6l0eKWqAcNXyW"
+  },
+  "local_reports": "docs/reports",
+  "local_benchmarks": "benchmarks",
+  "local_index": "docs/DEVELOPMENT_INDEX.md",
+  "reporting_protocol_v001": {
+    "id": "1jmr6DOaalIS0olA4AMUrxv8NqNnDGIMN",
+    "url": "https://drive.google.com/drive/folders/1jmr6DOaalIS0olA4AMUrxv8NqNnDGIMN",
+    "parent_id": "10VVNiff6ApPicXX8e7YiUUveqlAdwF_F"
+  },
+  "categories": {
+    "review": {
+      "id": "1pgajsHp3410VmL3emI3HccBdpcQ52Ls3",
+      "url": "https://drive.google.com/drive/folders/1pgajsHp3410VmL3emI3HccBdpcQ52Ls3",
+      "name": "01_Current_Human_Review"
+    },
+    "archive": {
+      "id": "1vDI6qwDpXbWV2kzrOO0ygoFyz7JDX5Xc",
+      "url": "https://drive.google.com/drive/folders/1vDI6qwDpXbWV2kzrOO0ygoFyz7JDX5Xc",
+      "name": "02_Benchmark_Archive"
+    },
+    "project_docs": {
+      "id": "1PrwnhEtpsugMTb5ACJHvIttiltLMnu9c",
+      "url": "https://drive.google.com/drive/folders/1PrwnhEtpsugMTb5ACJHvIttiltLMnu9c",
+      "name": "03_Project_Docs_and_Handoffs"
+    },
+    "process": {
+      "id": "10VVNiff6ApPicXX8e7YiUUveqlAdwF_F",
+      "url": "https://drive.google.com/drive/folders/10VVNiff6ApPicXX8e7YiUUveqlAdwF_F",
+      "name": "04_Engineering_and_Process"
+    }
+  },
+  "historical_benchmarks": {
+    "archive_0": {
+      "id": "1apAQGchXtEXWn1xahUyd1sA1B8UVDfQO",
+      "url": "https://drive.google.com/drive/folders/1apAQGchXtEXWn1xahUyd1sA1B8UVDfQO",
+      "name": "01_Phase_B4_Legacy"
+    },
+    "archive_1": {
+      "id": "16mmbJGB_bQfWeKTw0cVA3X4vIfTb3IJE",
+      "url": "https://drive.google.com/drive/folders/16mmbJGB_bQfWeKTw0cVA3X4vIfTb3IJE",
+      "name": "02_Organic_Vector_V2_Legacy"
+    },
+    "archive_2": {
+      "id": "1dlVKtKz8mr9mJ0ygahG8foHL27SLxq4-",
+      "url": "https://drive.google.com/drive/folders/1dlVKtKz8mr9mJ0ygahG8foHL27SLxq4-",
+      "name": "03_7Engine_V3_Art_Approved_Only"
+    },
+    "archive_3": {
+      "id": "1a66I1Sp_wO0EzUm419V3htKlvPz09e6w",
+      "url": "https://drive.google.com/drive/folders/1a66I1Sp_wO0EzUm419V3htKlvPz09e6w",
+      "name": "04_Performance_V4_Motion_Rejected"
+    },
+    "archive_4": {
+      "id": "1tv2j-kXtZBjMRpRwi6SytPSdz-9zeSU_",
+      "url": "https://drive.google.com/drive/folders/1tv2j-kXtZBjMRpRwi6SytPSdz-9zeSU_",
+      "name": "05_Wan_I2V_Motion_Baseline"
+    },
+    "archive_5": {
+      "id": "1PneLq8wqVs7o_wf3HafQs1zKYBuAcsnB",
+      "url": "https://drive.google.com/drive/folders/1PneLq8wqVs7o_wf3HafQs1zKYBuAcsnB",
+      "name": "06_Wan_Control_Tests"
+    },
+    "archive_6": {
+      "id": "1OsCKU40PMoMgxRCYVx6sfwfuwSrRK3BJ",
+      "url": "https://drive.google.com/drive/folders/1OsCKU40PMoMgxRCYVx6sfwfuwSrRK3BJ",
+      "name": "07_Reusable_RGBA_Provisional"
+    },
+    "archive_7": {
+      "id": "1UO6IwSdoXnI79_gr3_5wFFU1FWbcGaGC",
+      "url": "https://drive.google.com/drive/folders/1UO6IwSdoXnI79_gr3_5wFFU1FWbcGaGC",
+      "name": "08_Motion_Graph_Motion_Rejected"
+    },
+    "archive_8": {
+      "id": "14meVXNMm5FKNq52WiRz1r1bcBNYwi-vD",
+      "url": "https://drive.google.com/drive/folders/14meVXNMm5FKNq52WiRz1r1bcBNYwi-vD",
+      "name": "09_Wan_S2V_Deferred_Unapproved"
+    },
+    "archive_9": {
+      "id": "1vZbw5xL1tz7gvCXn9WvHL6DefU38qKIl",
+      "url": "https://drive.google.com/drive/folders/1vZbw5xL1tz7gvCXn9WvHL6DefU38qKIl",
+      "name": "10_P0_Jitter_Candidate_REJECTED"
+    }
+  },
+  "drive_organization_v001": {
+    "id": "1wynmNwYUBBifzT5dShyaQYIaXZQf29zg",
+    "url": "https://drive.google.com/drive/folders/1wynmNwYUBBifzT5dShyaQYIaXZQf29zg",
+    "report_url": "https://docs.google.com/document/d/1P3KSkl9E7thyRYEZxop5F599wbtnCm6S/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true",
+    "manifest_url": "https://drive.google.com/file/d/1bRM84HeVRja332OMP_wGbWdbVD49vnTE/view?usp=drivesdk"
+  },
+  "guide": {
+    "id": "1JYLIPF74a_vxlbBsPbYhXEOhluV_xZOR",
+    "url": "https://docs.google.com/document/d/1JYLIPF74a_vxlbBsPbYhXEOhluV_xZOR/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true",
+    "local_path": "docs/DRIVE_GUIDE.md",
+    "status": "verified"
+  },
+  "p03_v001": {
+    "id": "18aTeU-wjl_qdBNlD7QPNbPc7ZZI7eThl",
+    "url": "https://drive.google.com/drive/folders/18aTeU-wjl_qdBNlD7QPNbPc7ZZI7eThl",
+    "parent_id": "1pgajsHp3410VmL3emI3HccBdpcQ52Ls3",
+    "name": "2026-11-28_P03_v001_UNAPPROVED"
+  },
+  "p04_v001": {
+    "id": "1sr1iGsgTUwXQXbtLB1vtHqkZKivfTmmg",
+    "url": "https://drive.google.com/drive/folders/1sr1iGsgTUwXQXbtLB1vtHqkZKivfTmmg",
+    "name": "2026-11-28_P04_v001_UNAPPROVED",
+    "parent_id": "1pgajsHp3410VmL3emI3HccBdpcQ52Ls3"
+  },
+  "p05_v001": {
+    "id": "1OtE-w7AXA93OeNcDfQ60C7Pe2yj78b8q",
+    "url": "https://drive.google.com/drive/folders/1OtE-w7AXA93OeNcDfQ60C7Pe2yj78b8q",
+    "name": "2026-11-28_P05_v001_UNAPPROVED",
+    "parent_id": "1pgajsHp3410VmL3emI3HccBdpcQ52Ls3"
+  },
+  "p051_v001": {
+    "id": "1Z7qdDDTsRD9p8HA4ynoOIPqKBi60j8k7",
+    "url": "https://drive.google.com/drive/folders/1Z7qdDDTsRD9p8HA4ynoOIPqKBi60j8k7",
+    "parent_id": "1pgajsHp3410VmL3emI3HccBdpcQ52Ls3",
+    "name": "2026-11-28_P051_v001_UNAPPROVED"
+  },
+  "p052_v001": {
+    "id": "149pcvsCOJsUxzQxWhQgus5w-_Mr2McZX",
+    "url": "https://drive.google.com/drive/folders/149pcvsCOJsUxzQxWhQgus5w-_Mr2McZX",
+    "parent_id": "1pgajsHp3410VmL3emI3HccBdpcQ52Ls3",
+    "name": "2026-11-28_P052_v001_UNAPPROVED"
+  }
+}

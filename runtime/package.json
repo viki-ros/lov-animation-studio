@@ -1,0 +1,10 @@
+{
+  "name": "lov-anim-runtime",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "pixi.js": "^8.9.2",
+    "playwright": "^1.51.1"
+  }
+}

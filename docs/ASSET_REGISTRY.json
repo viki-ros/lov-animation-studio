@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-11-28T11:46:00+05:30",
+  "characters": [
+    {
+      "char_id": "char_a",
+      "name": "Pip the Luminary",
+      "status": "human_approved_art",
+      "canonical_rgba": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine1_characters/char_a_canonical.png",
+      "semantic_rig_dir": "/home/viki/.gemini/antigravity/scratch/output/perf_upgrade_v4/semantic_rigs/char_a",
+      "qa_score": 9.0
+    },
+    {
+      "char_id": "char_b",
+      "name": "Barnaby Bramble",
+      "status": "human_approved_art",
+      "canonical_rgba": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine1_characters/char_b_canonical.png",
+      "semantic_rig_dir": "/home/viki/.gemini/antigravity/scratch/output/perf_upgrade_v4/semantic_rigs/char_b",
+      "qa_score": 9.2
+    }
+  ],
+  "environments": [
+    {
+      "env_id": "env_main",
+      "title": "The Whispering Willow Grove",
+      "status": "human_approved_art",
+      "full_1080p": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine2_environment/env_main_1080p.png",
+      "depth_map": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine2_environment/env_main_depth.png",
+      "layer_far": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine2_environment/env_main_layer_far.png",
+      "layer_mid": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine2_environment/env_main_layer_mid.png",
+      "layer_fore": "/home/viki/.gemini/antigravity/scratch/output/engines_v3/engine2_environment/env_main_layer_fore.png",
+      "qa_score": 9.0
+    }
+  ],
+  "cached_transparent_motion_assets": [
+    {
+      "asset_id": "barnaby_walk",
+      "actor": "barnaby",
+      "start_pose": "front_3q",
+      "end_pose": "side_profile",
+      "frames": 84,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/char_anim_benchmark/walk_C_wan_direct.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/barnaby_walk"
+    },
+    {
+      "asset_id": "barnaby_turn",
+      "actor": "barnaby",
+      "start_pose": "front_3q",
+      "end_pose": "front_3q",
+      "frames": 84,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/char_anim_benchmark/02_turn_C.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/barnaby_turn"
+    },
+    {
+      "asset_id": "barnaby_jump",
+      "actor": "barnaby",
+      "start_pose": "front_3q",
+      "end_pose": "front_3q",
+      "frames": 84,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/char_anim_benchmark/03_jump_C.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/barnaby_jump"
+    },
+    {
+      "asset_id": "barnaby_emotion",
+      "actor": "barnaby",
+      "start_pose": "front_3q",
+      "end_pose": "front_3q",
+      "frames": 84,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/char_anim_benchmark/05_emotion_C.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/barnaby_emotion"
+    },
+    {
+      "asset_id": "barnaby_side_profile_to_front_3q",
+      "actor": "barnaby",
+      "is_transition": true,
+      "start_pose": "side_profile",
+      "end_pose": "front_3q",
+      "frames": 44,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/motion_graph_benchmark/generated_transitions/barnaby_side_profile_to_front_3q.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/barnaby_side_profile_to_front_3q"
+    },
+    {
+      "asset_id": "pip_offer",
+      "actor": "pip",
+      "start_pose": "front_3q",
+      "end_pose": "front_3q",
+      "frames": 84,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/raw_studio_clips/pip_flutter_offer.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/pip_offer"
+    },
+    {
+      "asset_id": "pip_hop",
+      "actor": "pip",
+      "start_pose": "front_3q",
+      "end_pose": "front_3q",
+      "frames": 84,
+      "source_studio_mp4": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/raw_studio_clips/pip_joy_hop.mp4",
+      "rgba_dir": "/home/viki/.gemini/antigravity/scratch/output/reusable_motion_cache/assets/pip_hop"
+    }
+  ],
+  "reference_audio_assets": [
+    {
+      "id": "test3_barnaby_voice",
+      "voice": "orpheus:dan",
+      "text": "<chuckle> Goodness, Pip! Look how the whole grove glows tonight!",
+      "duration_s": 4.135,
+      "path": "/home/viki/.gemini/antigravity/scratch/output/wan_control_benchmark/test3_barnaby_voice.wav"
+    }
+  ]
+}

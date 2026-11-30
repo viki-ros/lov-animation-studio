@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LOV Organic Vector Animation Engine (Oswald-Inspired 2D Cartoon)</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #CBE8F6; }
+  canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+// ============================================================================
+// LOV Organic Vector Animation Engine — Continuous Bézier 2D Cartoon Runtime
+// Oswald / Hilda / Bluey inspired: seamless fill-then-stroke limbs, squash &
+// stretch, secondary spring motion, Preston Blair lip-sync, layered parallax.
+// ============================================================================
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+let SCENE = null;
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+function shadeColor(hex, pct) {
+  const h = (hex || "#88BBD6").replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
+  const r = clamp(((n >> 16) & 255) + Math.round(2.55 * pct), 0, 255);
+  const g = clamp(((n >> 8) & 255) + Math.round(2.55 * pct), 0, 255);
+  const b = clamp((n & 255) + Math.round(2.55 * pct), 0, 255);
+  return `rgb(${r},${g},${b})`;
+}
+
+function evalTrack(keys, t, fallback) {
+  if (!keys || keys.length === 0) return fallback;
+  if (t <= keys[0].t) return keys[0];
+  if (t >= keys[keys.length - 1].t) return keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a.t && t <= b.t) {
+      const u = smoothstep((t - a.t) / Math.max(1e-4, b.t - a.t));
+      const out = {};
+      for (const k of Object.keys(a)) {
+        out[k] = typeof a[k] === "number" && typeof b[k] === "number" ? lerp(a[k], b[k], u) : a[k];
+      }
+      return out;
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+// ----------------------------------------------------------------------------
+// 1. Rich Whimsical Layered Parallax Vector Environment
+// ----------------------------------------------------------------------------
+
+function drawCloud(x, y, s, tint) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  const g = ctx.createLinearGradient(0, -45, 0, 35);
+  g.addColorStop(0, "#FFFFFF");
+  g.addColorStop(1, tint || "#E6F4FB");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(-78, 22);
+  ctx.bezierCurveTo(-96, 22, -98, -8, -72, -14);
+  ctx.bezierCurveTo(-68, -42, -26, -54, -8, -32);
+  ctx.bezierCurveTo(10, -56, 54, -46, 58, -16);
+  ctx.bezierCurveTo(86, -14, 92, 22, 66, 22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStorybookTree(x, y, scale, foliageColor, outlineColor, t, phase) {
+  const sway = Math.sin(t * 1.4 + phase) * 0.035;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Trunk with organic flared roots
+  ctx.fillStyle = "#8C5D42";
+  ctx.strokeStyle = outlineColor;
+  ctx.lineWidth = 4.5;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-22, 0);
+  ctx.bezierCurveTo(-14, -45, -12, -110, -10, -165);
+  ctx.lineTo(10, -165);
+  ctx.bezierCurveTo(12, -110, 14, -45, 22, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Organic scalloped leafy canopy with gentle wind sway
+  ctx.save();
+  ctx.translate(0, -155);
+  ctx.rotate(sway);
+  const g = ctx.createRadialGradient(-28, -55, 10, 0, -25, 115);
+  g.addColorStop(0, shadeColor(foliageColor, 18));
+  g.addColorStop(0.65, foliageColor);
+  g.addColorStop(1, shadeColor(foliageColor, -14));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(-78, 12);
+  ctx.bezierCurveTo(-110, -12, -102, -72, -56, -78);
+  ctx.bezierCurveTo(-48, -126, 24, -134, 48, -86);
+  ctx.bezierCurveTo(96, -84, 112, -20, 74, 14);
+  ctx.bezierCurveTo(42, 34, -42, 34, -78, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm sunlight highlight puffs
+  ctx.fillStyle = "rgba(255, 250, 210, 0.25)";
+  ctx.beginPath();
+  ctx.ellipse(-28, -68, 30, 18, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawCottage(x, y, w, h, wallColor, roofColor, awningColor, outlineColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = outlineColor;
+  ctx.lineWidth = 4.5;
+  ctx.lineJoin = "round";
+
+  // Slightly whimsical organic cottage walls
+  const wg = ctx.createLinearGradient(0, -h, 0, 0);
+  wg.addColorStop(0, shadeColor(wallColor, 8));
+  wg.addColorStop(1, shadeColor(wallColor, -6));
+  ctx.fillStyle = wg;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.50, 0);
+  ctx.quadraticCurveTo(-w * 0.52, -h * 0.5, -w * 0.48, -h);
+  ctx.lineTo(w * 0.48, -h);
+  ctx.quadraticCurveTo(w * 0.52, -h * 0.5, w * 0.50, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Little chimney with soft curling smoke puffs!
+  ctx.fillStyle = shadeColor(roofColor, -15);
+  ctx.beginPath();
+  ctx.roundRect(w * 0.22, -h - 72, 26, 46, 5);
+  ctx.fill(); ctx.stroke();
+
+  // Curved storybook roof
+  const rg = ctx.createLinearGradient(0, -h - 95, 0, -h + 15);
+  rg.addColorStop(0, shadeColor(roofColor, 14));
+  rg.addColorStop(1, shadeColor(roofColor, -10));
+  ctx.fillStyle = rg;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.58, -h + 12);
+  ctx.quadraticCurveTo(0, -h - 115, w * 0.58, -h + 12);
+  ctx.quadraticCurveTo(0, -h + 26, -w * 0.58, -h + 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Arched wooden door
+  ctx.fillStyle = "#D48854";
+  ctx.beginPath();
+  ctx.moveTo(-26, 0);
+  ctx.lineTo(-26, -62);
+  ctx.arc(0, -62, 26, Math.PI, 0, false);
+  ctx.lineTo(26, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FFD97D";
+  ctx.beginPath();
+  ctx.arc(14, -36, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm glowing round windows + flower boxes
+  for (const wx of [-w * 0.28, w * 0.28]) {
+    ctx.fillStyle = "#FFF4CC";
+    ctx.beginPath();
+    ctx.arc(wx, -h * 0.58, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Window crossbars
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(wx - 22, -h * 0.58); ctx.lineTo(wx + 22, -h * 0.58);
+    ctx.moveTo(wx, -h * 0.58 - 22); ctx.lineTo(wx, -h * 0.58 + 22);
+    ctx.stroke();
+    ctx.lineWidth = 4.5;
+  }
+
+  // Striped scalloped awning over door
+  const awW = 92;
+  for (let i = 0; i < 4; i++) {
+    const ax = -awW / 2 + i * (awW / 4);
+    ctx.fillStyle = i % 2 === 0 ? awningColor : "#FFF9EB";
+    ctx.beginPath();
+    ctx.moveTo(ax, -96);
+    ctx.lineTo(ax + awW / 4, -96);
+    ctx.lineTo(ax + awW / 4, -76);
+    ctx.arc(ax + awW / 8, -76, awW / 8, 0, Math.PI, false);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLamppost(x, y, outlineColor, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = outlineColor;
+  ctx.lineWidth = 5;
+  ctx.fillStyle = "#3E4C5E";
+  // Base & pole
+  ctx.beginPath();
+  ctx.moveTo(-16, 0); ctx.lineTo(-9, -22); ctx.lineTo(-5, -240);
+  ctx.lineTo(5, -240); ctx.lineTo(9, -22); ctx.lineTo(16, 0);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // Warm lantern globe
+  const pulse = 1 + Math.sin(t * 2.4) * 0.06;
+  const lg = ctx.createRadialGradient(0, -264, 4, 0, -264, 72 * pulse);
+  lg.addColorStop(0, "rgba(255, 244, 185, 0.95)");
+  lg.addColorStop(0.45, "rgba(255, 214, 118, 0.35)");
+  lg.addColorStop(1, "rgba(255, 214, 118, 0)");
+  ctx.fillStyle = lg;
+  ctx.beginPath(); ctx.arc(0, -264, 72 * pulse, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = "#FFF4BD";
+  ctx.beginPath(); ctx.arc(0, -264, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Hat cap
+  ctx.fillStyle = "#3E4C5E";
+  ctx.beginPath();
+  ctx.moveTo(-26, -280); ctx.quadraticCurveTo(0, -304, 26, -280); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawEnvironment(env, cam, t) {
+  const pal = env.palette || {};
+  const outline = pal.outline || "#2B2438";
+
+  // Layer 0: Rich Storybook Sky Gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, 760);
+  sky.addColorStop(0, pal.sky_top || "#7EC8E3");
+  sky.addColorStop(0.55, pal.sky_mid || "#BBE6F5");
+  sky.addColorStop(1, pal.sky_horizon || "#FFF1C9");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1920, 1080);
+
+  // Soft warm sun + atmospheric sunbeams
+  const sunX = 1520 - cam.x * 0.08;
+  const sunY = 195 - cam.y * 0.05;
+  const sg = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 260);
+  sg.addColorStop(0, "#FFFBE0");
+  sg.addColorStop(0.32, "rgba(255, 236, 168, 0.65)");
+  sg.addColorStop(1, "rgba(255, 236, 168, 0)");
+  ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.arc(sunX, sunY, 260, 0, Math.PI * 2); ctx.fill();
+
+  // Layer 1: Fluffy Drifting Clouds (0.12x parallax)
+  ctx.save();
+  ctx.translate(-cam.x * 0.12, -cam.y * 0.08);
+  drawCloud(260 + t * 14, 180, 1.15, "#DFF1FA");
+  drawCloud(880 + t * 9, 130, 0.92, "#DFF1FA");
+  drawCloud(1420 + t * 12, 230, 1.05, "#FFF3D8");
+  ctx.restore();
+
+  // Layer 2: Rolling Pastel Hills (0.28x parallax)
+  ctx.save();
+  ctx.translate(-cam.x * 0.28, -cam.y * 0.15);
+  ctx.fillStyle = pal.hill_far || "#9ED49E";
+  ctx.beginPath();
+  ctx.moveTo(-300, 740);
+  ctx.bezierCurveTo(220, 510, 740, 560, 1180, 620);
+  ctx.bezierCurveTo(1560, 670, 1880, 520, 2300, 680);
+  ctx.lineTo(2300, 1080); ctx.lineTo(-300, 1080); ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = pal.hill_near || "#7CC47F";
+  ctx.beginPath();
+  ctx.moveTo(-300, 790);
+  ctx.bezierCurveTo(320, 630, 880, 720, 1400, 650);
+  ctx.bezierCurveTo(1750, 600, 2050, 690, 2300, 760);
+  ctx.lineTo(2300, 1080); ctx.lineTo(-300, 1080); ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Layer 3: Whimsical Storybook Cottages & Trees (0.58x parallax)
+  ctx.save();
+  ctx.translate(960, 540);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-960 - cam.x * 0.58, -540 - cam.y * 0.45);
+  drawStorybookTree(170, 765, 1.05, pal.tree_a || "#56AE72", outline, t, 0.0);
+  drawCottage(465, 765, 260, 215, pal.cottage_a || "#FFE5B4", pal.roof_a || "#E26D5A", "#4EA8DE", outline);
+  drawStorybookTree(760, 760, 0.92, pal.tree_b || "#6DC07A", outline, t, 1.4);
+  drawCottage(1390, 768, 280, 230, pal.cottage_b || "#D7ECFA", pal.roof_b || "#F2A65A", "#E26D5A", outline);
+  drawStorybookTree(1745, 768, 1.12, pal.tree_a || "#4BA368", outline, t, 2.6);
+  ctx.restore();
+
+  // Layer 4: Foreground Garden Lawn, Cobblestone Lane & Lamppost (1.0x world space)
+  ctx.save();
+  ctx.translate(960, 540);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-960 - cam.x, -540 - cam.y);
+
+  // Soft sunlit meadow band
+  const lawn = ctx.createLinearGradient(0, 745, 0, 1080);
+  lawn.addColorStop(0, pal.grass_top || "#8AD17C");
+  lawn.addColorStop(1, pal.grass_bot || "#5CA85D");
+  ctx.fillStyle = lawn;
+  ctx.fillRect(-400, 748, 2720, 420);
+
+  // Curving warm sandstone garden lane
+  const lane = ctx.createLinearGradient(0, 810, 0, 1040);
+  lane.addColorStop(0, "#F6E2BE");
+  lane.addColorStop(1, "#E5C693");
+  ctx.fillStyle = lane;
+  ctx.beginPath();
+  ctx.moveTo(-400, 835);
+  ctx.bezierCurveTo(420, 798, 1380, 808, 2320, 835);
+  ctx.lineTo(2320, 1060);
+  ctx.bezierCurveTo(1380, 1018, 420, 1030, -400, 1060);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Subtle decorative stepping stones
+  ctx.fillStyle = "rgba(255, 248, 228, 0.55)";
+  for (let i = 0; i < 11; i++) {
+    const sx = 120 + i * 170 + Math.sin(i * 1.9) * 24;
+    const sy = 900 + Math.cos(i * 2.3) * 28;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 38 + (i % 3) * 8, 13, 0.04 * (i % 2 ? 1 : -1), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Charming cream wooden picket fence behind the flower border
+  ctx.fillStyle = "#FFF8E7";
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 3.2;
+  ctx.fillRect(-350, 768, 2600, 9);
+  ctx.strokeRect(-350, 768, 2600, 9);
+  for (let px = -300; px < 2250; px += 42) {
+    ctx.beginPath();
+    ctx.moveTo(px - 8, 804); ctx.lineTo(px - 8, 756); ctx.lineTo(px, 744); ctx.lineTo(px + 8, 756); ctx.lineTo(px + 8, 804);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  // Whimsical flowers along the path edge
+  const flowerCols = ["#FF7B89", "#FFD166", "#B388EB", "#FF9F68"];
+  for (let i = 0; i < 14; i++) {
+    const fx = 60 + i * 138 + Math.sin(i * 3.1) * 18;
+    const fy = 808 + Math.cos(i * 2.1) * 10;
+    const sw = Math.sin(t * 2.0 + i) * 3;
+    ctx.strokeStyle = "#3E7A47"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(fx, fy + 16); ctx.quadraticCurveTo(fx + sw, fy + 6, fx + sw, fy); ctx.stroke();
+    ctx.fillStyle = flowerCols[i % flowerCols.length];
+    for (let p = 0; p < 5; p++) {
+      const a = (p * Math.PI * 2) / 5;
+      ctx.beginPath(); ctx.arc(fx + sw + Math.cos(a) * 6, fy + Math.sin(a) * 6, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#FFF3A1";
+    ctx.beginPath(); ctx.arc(fx + sw, fy, 3.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  drawLamppost(1080, 815, outline, t);
+  ctx.restore();
+}
+
+// ----------------------------------------------------------------------------
+// 2. Continuous Bézier Organic Character Renderer (Seamless Limbs + Squash/Stretch)
+// ----------------------------------------------------------------------------
+
+function drawSeamlessLimb(x0, y0, cx, cy, x1, y1, thickness, color, outlineColor, pass) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo(cx, cy, x1, y1);
+  if (pass === "outline") {
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = thickness + 11;
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thickness;
+    ctx.stroke();
+  }
+}
+
+function drawOrganicBodyPath(w, h, bellyShift) {
+  // Continuous Oswald/Bluey pear-bellied organic silhouette (ZERO rigid rectangles or circles!)
+  ctx.beginPath();
+  ctx.moveTo(0, -h);
+  // Right cheek/head -> shoulder -> plump belly -> rounded bottom
+  ctx.bezierCurveTo(w * 0.62, -h, w * 0.72, -h * 0.62, w * 0.56, -h * 0.44);
+  ctx.bezierCurveTo(w * 0.86 + bellyShift, -h * 0.28, w * 0.88 + bellyShift, -h * 0.02, 0, 0);
+  // Left side symmetric mirror
+  ctx.bezierCurveTo(-w * 0.88 + bellyShift, -h * 0.02, -w * 0.86 + bellyShift, -h * 0.28, -w * 0.56, -h * 0.44);
+  ctx.bezierCurveTo(-w * 0.72, -h * 0.62, -w * 0.62, -h, 0, -h);
+  ctx.closePath();
+}
+
+function drawExpressiveMouth(x, y, viseme, emotion, outlineColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = outlineColor;
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const v = (viseme || "X").toUpperCase();
+  const isHappy = emotion === "happy" || emotion === "excited" || emotion === "delighted";
+  const isSurprised = emotion === "surprised" || emotion === "curious";
+
+  if (v === "X" || v === "B") {
+    // Closed expressive Bézier smile or curious curve
+    ctx.beginPath();
+    if (isSurprised) {
+      ctx.fillStyle = "#59222C";
+      ctx.ellipse(0, 4, 8, 9, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    } else if (isHappy) {
+      ctx.moveTo(-20, -2);
+      ctx.bezierCurveTo(-10, 14, 10, 14, 20, -2);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(-15, 2);
+      ctx.quadraticCurveTo(0, 9, 15, 1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Open Preston Blair talking mouth shapes with dark interior, teeth & cute pink tongue!
+  let rw = 18, rh = 14;
+  if (v === "A" || v === "D") { rw = 20; rh = 19; }
+  else if (v === "E") { rw = 23; rh = 11; }
+  else if (v === "G" || v === "H") { rw = 12; rh = 15; }
+  else if (v === "F") { rw = 17; rh = 9; }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-rw, -2);
+  ctx.quadraticCurveTo(0, -6, rw, -2);
+  ctx.bezierCurveTo(rw * 0.95, rh * 1.45, -rw * 0.95, rh * 1.45, -rw, -2);
+  ctx.closePath();
+  ctx.fillStyle = "#5E212C";
+  ctx.fill();
+  ctx.clip();
+
+  // Cute pink tongue
+  ctx.fillStyle = "#F28B9C";
+  ctx.beginPath();
+  ctx.ellipse(0, rh * 0.88, rw * 0.62, rh * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp upper tooth edge on wide vowels
+  if (v === "A" || v === "C" || v === "D" || v === "E" || v === "F") {
+    ctx.fillStyle = "#FFFDF7";
+    ctx.fillRect(-rw * 0.72, -6, rw * 1.44, 7.5);
+  }
+  ctx.restore();
+
+  // Re-stroke clean outer mouth contour
+  ctx.beginPath();
+  ctx.moveTo(-rw, -2);
+  ctx.quadraticCurveTo(0, -6, rw, -2);
+  ctx.bezierCurveTo(rw * 0.95, rh * 1.45, -rw * 0.95, rh * 1.45, -rw, -2);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOrganicCharacter(ch, state, t, gazeWorldPos) {
+  const pal = ch.palette || {};
+  const bodyCol = pal.body || "#5BA4CF";
+  const bellyCol = pal.belly || "#D8F0FA";
+  const accentCol = pal.accent || "#F4A261";
+  const hatCol = pal.hat || "#E76F51";
+  const cheekCol = pal.cheek || "#FF9AA2";
+  const outline = pal.outline || "#2B2438";
+
+  const w = (ch.width || 112);
+  const h = (ch.height || 185);
+  const facing = state.facing >= 0 ? 1 : -1;
+  const speed = state.walk_speed || 0;
+  const walkPhase = t * 8.2;
+  const isWalking = speed > 0.05;
+
+  // Volume-preserving Squash & Stretch (lively Oswald/Bluey bounce!)
+  const stepBounce = isWalking ? Math.abs(Math.sin(walkPhase)) : 0;
+  const breath = Math.sin(t * 2.8 + (ch.phase || 0)) * 0.028;
+  const hopStretch = state.hop_stretch || 0;
+  const sy = 1.0 + breath + (isWalking ? (stepBounce - 0.5) * 0.13 : 0) + hopStretch;
+  const sx = 1.0 / Math.sqrt(sy);
+  const yLift = (isWalking ? stepBounce * 22 : 0) + (state.jump_y || 0);
+  const bodyLean = (isWalking ? 0.08 : 0) + (state.lean || 0);
+  const bellyShift = Math.sin(t * 2.8 + 0.6) * 4.5;
+
+  ctx.save();
+  ctx.translate(state.x, state.y);
+
+  // Soft Ground Contact Shadow (shrinks slightly as character bounces!)
+  const shScale = clamp(1.0 - yLift / 160, 0.55, 1.0);
+  ctx.fillStyle = "rgba(43, 36, 56, 0.22)";
+  ctx.beginPath();
+  ctx.ellipse(0, 6, w * 0.68 * shScale, 15 * shScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Character Root Transform (ground-planted at y=0, facing flip, squash & stretch)
+  ctx.translate(0, -yLift);
+  ctx.scale(facing * (ch.scale || 1.0), (ch.scale || 1.0));
+  ctx.rotate(bodyLean);
+  ctx.scale(sx, sy);
+
+  // Leg & Arm Kinematics (grounded stride + expressive arm gestures!)
+  const legStride = isWalking ? Math.sin(walkPhase) * 28 : 0;
+  const legLiftL = isWalking ? Math.max(0, -Math.cos(walkPhase)) * 18 : 0;
+  const legLiftR = isWalking ? Math.max(0, Math.cos(walkPhase)) * 18 : 0;
+
+  const armSwing = isWalking ? Math.sin(walkPhase) * 26 : Math.sin(t * 2.1) * 5;
+  const reach = state.arm_reach || 0; // 0..1 forward reach for prop handoff!
+  const wave = state.arm_wave || 0;   // 0..1 joyful wave!
+
+  const armFrontX = w * 0.48 + reach * 58 + (wave > 0 ? Math.sin(t * 11) * 16 * wave : -armSwing * 0.6);
+  const armFrontY = -h * 0.36 - reach * 34 - wave * 68;
+  const armBackX = -w * 0.48 + armSwing * 0.6;
+  const armBackY = -h * 0.34 - (isWalking ? Math.abs(armSwing) * 0.2 : 0);
+
+  // Secondary spring-damped tail / ear lag!
+  const lagSwing = Math.sin(t * 5.2 - 0.7) * (isWalking ? 12 : 4);
+
+  // PASS 1: OUTER INK CONTOURS (Fill-Merge-Then-Stroke trick -> ZERO limb-to-body seams!)
+  // Back arm outline
+  drawSeamlessLimb(-w * 0.34, -h * 0.45, -w * 0.56, -h * 0.38, armBackX, armBackY, 22, bodyCol, outline, "outline");
+  // Legs outline
+  drawSeamlessLimb(-w * 0.22, -16, -w * 0.26 - legStride * 0.4, 8 - legLiftL * 0.5, -w * 0.24 - legStride, 26 - legLiftL, 24, bodyCol, outline, "outline");
+  drawSeamlessLimb(w * 0.22, -16, w * 0.26 + legStride * 0.4, 8 - legLiftR * 0.5, w * 0.24 + legStride, 26 - legLiftR, 24, bodyCol, outline, "outline");
+
+  // Tail (if bunny/fox/bear)
+  if (ch.tail_style && ch.tail_style !== "none") {
+    ctx.save();
+    ctx.translate(-w * 0.64, -h * 0.16);
+    ctx.rotate(lagSwing * 0.02);
+    ctx.fillStyle = ch.tail_style === "fluffy_puff" ? bellyCol : bodyCol;
+    ctx.strokeStyle = outline; ctx.lineWidth = 5;
+    ctx.beginPath();
+    if (ch.tail_style === "fox_brush") {
+      ctx.moveTo(0, 0); ctx.bezierCurveTo(-48, -28, -68, -6, -42, 18); ctx.quadraticCurveTo(-18, 22, 0, 8);
+    } else {
+      ctx.arc(-8, 0, 18, 0, Math.PI * 2);
+    }
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Ears (with spring-damped secondary follow-through!)
+  const drawEars = (pass) => {
+    const es = ch.ear_style || "round_bear";
+    if (es === "none") return;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * w * 0.38, -h * 0.88);
+      ctx.rotate(side * 0.22 + lagSwing * 0.012);
+      ctx.beginPath();
+      if (es === "long_bunny") {
+        ctx.ellipse(0, -34, 15, 42, side * 0.12, 0, Math.PI * 2);
+      } else if (es === "pointed_fox") {
+        ctx.moveTo(-18, 6); ctx.quadraticCurveTo(-4, -46, 4, -44); ctx.quadraticCurveTo(22, -18, 18, 10); ctx.closePath();
+      } else {
+        ctx.arc(0, -4, 22, 0, Math.PI * 2);
+      }
+      if (pass === "outline") {
+        ctx.strokeStyle = outline; ctx.lineWidth = 10; ctx.stroke();
+      } else {
+        ctx.fillStyle = bodyCol; ctx.fill();
+        ctx.fillStyle = cheekCol;
+        ctx.beginPath();
+        if (es === "long_bunny") ctx.ellipse(0, -30, 7, 26, side * 0.12, 0, Math.PI * 2);
+        else ctx.arc(0, -3, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  };
+  drawEars("outline");
+
+  // Main Body Outer Outline
+  drawOrganicBodyPath(w, h, bellyShift);
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 11;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  // Front arm outline
+  drawSeamlessLimb(w * 0.34, -h * 0.45, w * 0.56, -h * 0.40, armFrontX, armFrontY, 22, bodyCol, outline, "outline");
+
+  // PASS 2: SEAMLESS FILLS (Merges arms, legs, ears, and torso with ZERO internal ink seams!)
+  drawSeamlessLimb(-w * 0.34, -h * 0.45, -w * 0.56, -h * 0.38, armBackX, armBackY, 22, shadeColor(bodyCol, -8), outline, "fill");
+  drawSeamlessLimb(-w * 0.22, -16, -w * 0.26 - legStride * 0.4, 8 - legLiftL * 0.5, -w * 0.24 - legStride, 26 - legLiftL, 24, shadeColor(bodyCol, -6), outline, "fill");
+  drawSeamlessLimb(w * 0.22, -16, w * 0.26 + legStride * 0.4, 8 - legLiftR * 0.5, w * 0.24 + legStride, 26 - legLiftR, 24, bodyCol, outline, "fill");
+  drawEars("fill");
+
+  // Rich soft gradient fill on main organic body (warm light top-left -> deep cozy shadow bottom-right)
+  drawOrganicBodyPath(w, h, bellyShift);
+  const bg = ctx.createRadialGradient(-w * 0.22, -h * 0.72, 12, 0, -h * 0.45, h * 0.78);
+  bg.addColorStop(0, shadeColor(bodyCol, 16));
+  bg.addColorStop(0.65, bodyCol);
+  bg.addColorStop(1, shadeColor(bodyCol, -14));
+  ctx.fillStyle = bg;
+  ctx.fill();
+
+  // Soft Cream Belly Patch (clipped cleanly inside body!)
+  ctx.save();
+  drawOrganicBodyPath(w, h, bellyShift);
+  ctx.clip();
+  ctx.fillStyle = bellyCol;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.08 + bellyShift * 0.5, -h * 0.22, w * 0.44, h * 0.24, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm rim-light crescent on top-left
+  ctx.strokeStyle = "rgba(255, 252, 232, 0.38)";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(-w * 0.12, -h * 0.68, w * 0.48, Math.PI * 1.05, Math.PI * 1.68);
+  ctx.stroke();
+  ctx.restore();
+
+  // Cozy Scarf / Collar Accessory (with fluttering secondary tail!)
+  ctx.save();
+  ctx.fillStyle = accentCol;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.ellipse(0, -h * 0.46, w * 0.54, 15, 0.02, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  // Fluttering scarf tail
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.34, -h * 0.46);
+  ctx.quadraticCurveTo(-w * 0.58 - lagSwing, -h * 0.36, -w * 0.52 - lagSwing * 1.3, -h * 0.22);
+  ctx.lineTo(-w * 0.36 - lagSwing * 0.9, -h * 0.24);
+  ctx.quadraticCurveTo(-w * 0.42, -h * 0.36, -w * 0.24, -h * 0.45);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // Seamless Front Arm Fill (drawn over belly & scarf cleanly!)
+  drawSeamlessLimb(w * 0.34, -h * 0.45, w * 0.56, -h * 0.40, armFrontX, armFrontY, 22, shadeColor(bodyCol, 4), outline, "fill");
+
+  // Jaunty Hat (Oswald-inspired bowler / beret with secondary bounce!)
+  if (ch.hat_style && ch.hat_style !== "none") {
+    ctx.save();
+    ctx.translate(4, -h * 0.97 + lagSwing * 0.18);
+    ctx.rotate(0.06 + lagSwing * 0.008);
+    ctx.fillStyle = hatCol;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4.8;
+    if (ch.hat_style === "bowler") {
+      ctx.beginPath(); ctx.ellipse(0, 2, 42, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 26, Math.PI, 0, false); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = accentCol; ctx.fillRect(-25, -8, 50, 7); ctx.strokeRect(-25, -8, 50, 7);
+    } else {
+      // Soft storybook beret
+      ctx.beginPath(); ctx.ellipse(2, -4, 40, 17, -0.08, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(4, -30); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // PASS 3: PARAMETRIC LIVING FACE (Blinking Eyes, Gaze Tracking, Eyebrows, Rosy Cheeks, Lip-Sync!)
+  const faceX = w * 0.14;
+  const eyeY = -h * 0.72;
+  const eyeSpacing = 22;
+  const emotion = state.emotion || "happy";
+
+  // Natural periodic blink every ~3.2s
+  const blinkCycle = (t + (ch.phase || 0) * 1.7) % 3.3;
+  const blinkAmt = (blinkCycle > 3.12) ? Math.sin(((blinkCycle - 3.12) / 0.18) * Math.PI) : 0;
+
+  // Compute gaze offset toward target
+  let gx = 3.5, gy = 0;
+  if (gazeWorldPos) {
+    const dx = (gazeWorldPos.x - state.x) * facing;
+    const dy = gazeWorldPos.y - (state.y - h * 0.72);
+    const len = Math.hypot(dx, dy) + 1e-4;
+    gx = clamp((dx / len) * 4.5, -4.5, 4.5);
+    gy = clamp((dy / len) * 3.2, -3.2, 3.2);
+  }
+
+  // Rosy Cheeks (soft radial gradient)
+  for (const cxOff of [-28, 30]) {
+    const cg = ctx.createRadialGradient(faceX + cxOff, eyeY + 20, 2, faceX + cxOff, eyeY + 20, 17);
+    cg.addColorStop(0, cheekCol);
+    cg.addColorStop(1, "rgba(255,154,162,0)");
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(faceX + cxOff, eyeY + 20, 17, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Expressive Eyes
+  for (const exOff of [-eyeSpacing * 0.7, eyeSpacing * 0.95]) {
+    const ex = faceX + exOff;
+    if (blinkAmt > 0.65) {
+      // Happy curved closed-eye blink arc
+      ctx.strokeStyle = outline; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(ex, eyeY + 2, 10, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    } else {
+      const openH = 14.5 * (1.0 - blinkAmt * 0.75);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.strokeStyle = outline; ctx.lineWidth = 3.8;
+      ctx.beginPath(); ctx.ellipse(ex, eyeY, 11.5, openH, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Glossy pupil + catchlight
+      ctx.fillStyle = outline;
+      ctx.beginPath(); ctx.ellipse(ex + gx, eyeY + gy, 6.2, Math.min(7.5, openH * 0.65), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath(); ctx.arc(ex + gx - 2.2, eyeY + gy - 2.8, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Parametric Eyebrows
+    const browLift = emotion === "surprised" ? -9 : (emotion === "happy" || emotion === "excited" ? -5 : -2);
+    ctx.strokeStyle = outline; ctx.lineWidth = 4.0; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(ex - 9, eyeY - 19 + browLift);
+    ctx.quadraticCurveTo(ex, eyeY - 25 + browLift, ex + 9, eyeY - 19 + browLift);
+    ctx.stroke();
+  }
+
+  // Cute button nose
+  ctx.fillStyle = shadeColor(bodyCol, -26);
+  ctx.beginPath(); ctx.ellipse(faceX + 4, eyeY + 13, 5.5, 4.0, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Preston Blair Lip-Synced Mouth
+  drawExpressiveMouth(faceX + 3, eyeY + 30, state.viseme, emotion, outline);
+
+  ctx.restore();
+
+  // Return world hand position for smooth prop attachment!
+  const handWorldX = state.x + facing * armFrontX * (ch.scale || 1.0) * sx;
+  const handWorldY = state.y - yLift + armFrontY * (ch.scale || 1.0) * sy;
+  return { handX: handWorldX, handY: handWorldY, headY: state.y - h * 0.72 * (ch.scale || 1.0) };
+}
+
+// ----------------------------------------------------------------------------
+// 3. Whimsical Interactive Prop (Glowing Star-Balloon / Honey Jar / Teacup)
+// ----------------------------------------------------------------------------
+
+function drawWhimsicalProp(x, y, propType, outlineColor, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  const glow = 1 + Math.sin(t * 3.5) * 0.08;
+  // Soft warm magical aura
+  const ag = ctx.createRadialGradient(0, -10, 4, 0, -10, 56 * glow);
+  ag.addColorStop(0, "rgba(255, 240, 165, 0.85)");
+  ag.addColorStop(1, "rgba(255, 240, 165, 0)");
+  ctx.fillStyle = ag;
+  ctx.beginPath(); ctx.arc(0, -10, 56 * glow, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = outlineColor;
+  ctx.lineWidth = 4.2;
+  // Charming rounded glowing star-lantern / jar
+  ctx.fillStyle = "#FFD166";
+  ctx.beginPath();
+  ctx.roundRect(-20, -30, 40, 44, 16);
+  ctx.fill(); ctx.stroke();
+
+  // Warm highlight
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.beginPath(); ctx.ellipse(-7, -16, 5, 11, -0.2, 0, Math.PI * 2); ctx.fill();
+
+  // Little brass handle & lid
+  ctx.fillStyle = "#E07A5F";
+  ctx.beginPath(); ctx.roundRect(-16, -38, 32, 10, 5); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, -38, 12, Math.PI, 0, false); ctx.stroke();
+  ctx.restore();
+}
+
+// ----------------------------------------------------------------------------
+// 4. Main Deterministic Frame Renderer (Called by Playwright at exact timestamps)
+// ----------------------------------------------------------------------------
+
+window.loadScene = function(spec) {
+  SCENE = spec;
+  window.renderFrame(0);
+};
+
+window.renderFrame = function(t) {
+  if (!SCENE) return;
+  const env = SCENE.environment || {};
+  const outline = (env.palette && env.palette.outline) || "#2B2438";
+  const cam = evalTrack(SCENE.camera, t, { x: 0, y: 0, zoom: 1.0 });
+
+  ctx.clearRect(0, 0, 1920, 1080);
+  drawEnvironment(env, cam, t);
+
+  // World-space character & prop layer
+  ctx.save();
+  ctx.translate(960, 540);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-960 - cam.x, -540 - cam.y);
+
+  const states = {};
+  for (const ch of SCENE.characters) {
+    const st = evalTrack(ch.keyframes, t, { x: 600, y: 920, facing: 1, walk_speed: 0, emotion: "happy", arm_reach: 0, arm_wave: 0, jump_y: 0, hop_stretch: 0, lean: 0 });
+    // Lookup active Preston Blair viseme
+    let vis = "X";
+    for (const v of (ch.visemes || [])) {
+      if (t >= v.start_s && t <= v.end_s) { vis = v.viseme; break; }
+    }
+    st.viseme = vis;
+    states[ch.char_id] = st;
+  }
+
+  // Draw characters & collect hand sockets for prop handoff
+  const sockets = {};
+  const ids = SCENE.characters.map(c => c.char_id);
+  for (let i = 0; i < SCENE.characters.length; i++) {
+    const ch = SCENE.characters[i];
+    const otherId = ids[(i + 1) % ids.length];
+    const otherSt = states[otherId];
+    const gaze = otherSt ? { x: otherSt.x, y: otherSt.y - 135 } : null;
+    sockets[ch.char_id] = drawOrganicCharacter(ch, states[ch.char_id], t, gaze);
+  }
+
+  // Draw interactive prop with smooth handoff transfer!
+  const prop = SCENE.prop;
+  if (prop) {
+    const aSock = sockets[prop.holder_a];
+    const bSock = sockets[prop.holder_b];
+    let px = aSock.handX, py = aSock.handY;
+    if (t >= prop.handoff_start_s && t <= prop.handoff_end_s) {
+      const u = smoothstep((t - prop.handoff_start_s) / Math.max(0.05, prop.handoff_end_s - prop.handoff_start_s));
+      px = lerp(aSock.handX, bSock.handX, u);
+      py = lerp(aSock.handY, bSock.handY, u) - Math.sin(u * Math.PI) * 34;
+    } else if (t > prop.handoff_end_s) {
+      px = bSock.handX;
+      py = bSock.handY;
+    }
+    drawWhimsicalProp(px, py, prop.type, outline, t);
+  }
+
+  // Floating golden dandelion seeds & fluttering butterflies in foreground!
+  for (let i = 0; i < 12; i++) {
+    const bx = ((i * 210 + t * (28 + (i % 3) * 12)) % 2100) - 90;
+    const by = 420 + (i % 4) * 115 + Math.sin(t * 2.2 + i) * 26;
+    ctx.fillStyle = "rgba(255, 252, 224, 0.82)";
+    ctx.beginPath(); ctx.arc(bx, by, 4.5 + (i % 2) * 2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // Layer 5: Foreground Framing Foliage (1.35x parallax depth -> genuine cinematic picture-book framing!)
+  ctx.save();
+  ctx.translate(-cam.x * 0.35, 0);
+  const fgLeafCol = (env.palette && env.palette.tree_a) || "#4DA86F";
+  for (const [fx, fy, rx, ry, rot] of [
+    [-20, 1060, 150, 82, 0.25], [140, 1090, 120, 66, 0.12],
+    [1940, 1060, 160, 86, -0.22], [1780, 1095, 125, 68, -0.10],
+  ]) {
+    ctx.fillStyle = shadeColor(fgLeafCol, -16);
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + Math.sin(t * 1.6 + fx) * 4, rx, ry, rot, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+};
+</script>
+</body>
+</html>

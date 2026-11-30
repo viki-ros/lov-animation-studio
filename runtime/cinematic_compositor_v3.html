@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LOV Animation Studio — Cinematic Compositor V3 (Live2D Mesh + 2.5D Parallax)</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #141822; }
+  canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+// ============================================================================
+// LOV Cinematic Compositor V3 — Pure Engine, Zero Hardcoding
+// - 2.5D Multi-Plane Parallax (Engine 2 Far / Mid / Fore Painted Layers)
+// - Live2D-Style 10x14 Textured 2D Deformable Mesh (Engine 1 + Engine 3)
+// - Painterly-Matched Continuous Facial Performance (Engine 4)
+// - Coherent Volumetric Light Shafts, Contact Shadows, Rim Light & Motes
+// ============================================================================
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+let SCENE = null;
+const IMAGES = {};
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+function evalTrack(keys, t, fallback) {
+  if (!keys || keys.length === 0) return fallback;
+  if (t <= keys[0].t) return keys[0];
+  if (t >= keys[keys.length - 1].t) return keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a.t && t <= b.t) {
+      const u = smoothstep((t - a.t) / Math.max(1e-4, b.t - a.t));
+      const out = {};
+      for (const k of Object.keys(a)) {
+        out[k] = (typeof a[k] === "number" && typeof b[k] === "number") ? lerp(a[k], b[k], u) : a[k];
+      }
+      return out;
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+function loadImg(url) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = (e) => reject(new Error("Failed to load " + url));
+    im.src = url;
+  });
+}
+
+// Affine-textured triangle renderer (for smooth Live2D-style 2D mesh deformation!)
+function drawTexturedTriangle(img, x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.closePath();
+  ctx.clip();
+
+  const denom = u0 * (v1 - v2) - v0 * (u1 - u2) + (u1 * v2 - v1 * u2);
+  if (Math.abs(denom) < 1e-4) { ctx.restore(); return; }
+
+  const m11 = (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - v1 * x2)) / denom;
+  const m12 = (u0 * (x1 - x2) - x0 * (u1 - u2) + (u1 * x2 - x1 * u2)) / denom;
+  const m21 = (y0 * (v1 - v2) - v0 * (y1 - y2) + (y1 * v2 - v1 * y2)) / denom;
+  const m22 = (u0 * (y1 - y2) - y0 * (u1 - u2) + (u1 * y2 - y1 * u2)) / denom;
+  const dx  = (u0 * (v1 * x2 - v2 * x1) - v0 * (u1 * x2 - u2 * x1) + x0 * (u1 * v2 - u2 * v1)) / denom;
+  const dy  = (u0 * (v1 * y2 - v2 * y1) - v0 * (u1 * y2 - u2 * y1) + y0 * (u1 * v2 - u2 * v1)) / denom;
+
+  ctx.transform(m11, m21, m12, m22, dx, dy);
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+
+// Computes organic 2D Live2D-style mesh displacement for normalized vertex (u, v) in [0..1]
+// Anchor: bottom-center (0.5, 0.94) = character feet on ground!
+function deformVertex(u, v, w, h, st, t, phase) {
+  const walk = st.walk_speed || 0;
+  const wp = t * 7.6 + phase;
+  const breath = Math.sin(t * 2.6 + phase) * 0.016;
+  const sqY = (st.squash_y || 0) + breath + (walk > 0.05 ? Math.sin(wp * 2.0) * 0.028 * walk : 0);
+  const sy = clamp(1.0 + sqY, 0.80, 1.24);
+  const sx = 1.0 / Math.sqrt(sy);
+
+  // Local coords relative to feet anchor (0, 0)
+  let lx = (u - 0.5) * w;
+  let ly = (v - 0.94) * h;
+
+  // 1. Volume-preserving squash & stretch
+  lx *= sx;
+  ly *= sy;
+
+  // 2. Organic chest breathing expansion around mid-torso (v in 0.35..0.70)
+  const chestW = Math.exp(-Math.pow((v - 0.52) / 0.18, 2));
+  lx *= 1.0 + breath * 1.4 * chestW;
+
+  // 3. Upper-body expressive lean & head tilt (stronger near top of character)
+  const topFactor = clamp((0.92 - v) / 0.85, 0, 1);
+  const lean = (st.lean_rad || 0) + Math.sin(t * 1.8 + phase) * 0.015;
+  const headBend = (st.head_tilt || 0) * Math.pow(clamp((0.48 - v) / 0.45, 0, 1), 1.6);
+  // Secondary spring follow-through wave at very top (ears/hat/hair!)
+  const secLag = Math.sin(t * 4.2 + phase - 0.6) * 6.5 * Math.pow(clamp((0.35 - v) / 0.35, 0, 1), 1.8) * (0.4 + walk + Math.abs(st.squash_y || 0) * 4.0);
+  const ang = lean * topFactor + headBend;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const rx = lx * ca - ly * sa + secLag;
+  const ry = lx * sa + ly * ca;
+  lx = rx; ly = ry;
+
+  // 4. Organic lower-body walk stride & foot-roll shear (v > 0.68)
+  if (walk > 0.05) {
+    const legF = clamp((v - 0.66) / 0.28, 0, 1);
+    const sideSign = u < 0.5 ? -1 : 1;
+    const strideX = Math.sin(wp) * 18 * walk * legF * sideSign;
+    const liftY = Math.max(0, Math.cos(wp + (sideSign > 0 ? 0 : Math.PI))) * 14 * walk * legF;
+    lx += strideX;
+    ly -= liftY;
+  }
+
+  // 5. Subtle reach / gesture swell on leading edge
+  const reach = st.reach || 0;
+  if (reach > 0.05 && u > 0.55 && v > 0.32 && v < 0.72) {
+    const rf = clamp((u - 0.55) / 0.35, 0, 1) * Math.sin(clamp((v - 0.32) / 0.40, 0, 1) * Math.PI);
+    lx += reach * 28 * rf;
+    ly -= reach * 14 * rf;
+  }
+
+  return [lx, ly];
+}
+
+function drawDeformedCharacter(ch, st, t, lighting) {
+  const img = IMAGES[ch.char_id];
+  if (!img) return;
+
+  const h = ch.render_height || 440;
+  const w = h * (img.width / Math.max(1, img.height));
+  const facing = (st.facing || 1) >= 0 ? 1 : -1;
+  const flipX = (ch.native_facing === "left" ? -1 : 1) * facing;
+  const walk = st.walk_speed || 0;
+  const wp = t * 7.6 + (ch.phase || 0);
+  const walkBob = walk > 0.05 ? Math.abs(Math.sin(wp)) * 12 * walk : 0;
+  const yLift = (st.jump_y || 0) + walkBob;
+
+  // 1. Grounded Directional Contact Shadow (matched to Engine 2 scene lighting!)
+  const shRgb = (lighting && lighting.shadow_rgb) || [24, 28, 44];
+  const keyX = (lighting && lighting.key_light_xy && lighting.key_light_xy[0]) || 0.7;
+  const shDx = (0.5 - keyX) * 55;
+  const shScale = clamp(1.0 - yLift / 260, 0.42, 1.0);
+  ctx.save();
+  ctx.translate(st.x + shDx * 0.5, st.y + 4);
+  const sg = ctx.createRadialGradient(0, 0, 10, 0, 0, w * 0.36 * shScale);
+  sg.addColorStop(0, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0.48)`);
+  sg.addColorStop(0.65, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0.20)`);
+  sg.addColorStop(1, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0)`);
+  ctx.fillStyle = sg;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, w * 0.38 * shScale, 20 * shScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Render 8x12 Textured 2D Deformable Mesh (Live2D-style fluid organic motion!)
+  ctx.save();
+  ctx.translate(st.x, st.y - yLift);
+  ctx.scale(flipX, 1);
+
+  // Subtle warm environment rim aura behind character in twilight
+  if (lighting && lighting.is_twilight) {
+    const kr = lighting.key_light_rgb || [255, 224, 150];
+    const rg = ctx.createRadialGradient(0, -h * 0.5, 20, 0, -h * 0.5, h * 0.58);
+    rg.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},0.14)`);
+    rg.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(0, -h * 0.5, h * 0.58, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const cols = 8, rows = 12;
+  const grid = [];
+  for (let r = 0; r <= rows; r++) {
+    const row = [];
+    const v = r / rows;
+    for (let c = 0; c <= cols; c++) {
+      const u = c / cols;
+      const [px, py] = deformVertex(u, v, w, h, st, t, ch.phase || 0);
+      row.push({ x: px, y: py, u: u * img.width, v: v * img.height });
+    }
+    grid.push(row);
+  }
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const p00 = grid[r][c], p10 = grid[r][c + 1];
+      const p01 = grid[r + 1][c], p11 = grid[r + 1][c + 1];
+      drawTexturedTriangle(img, p00.x, p00.y, p10.x, p10.y, p11.x, p11.y, p00.u, p00.v, p10.u, p10.v, p11.u, p11.v);
+      drawTexturedTriangle(img, p00.x, p00.y, p11.x, p11.y, p01.x, p01.y, p00.u, p00.v, p11.u, p11.v, p01.u, p01.v);
+    }
+  }
+
+  // 3. Engine 4: Painterly-Matched Facial Performance (tracked to deformed mesh coordinates!)
+  const lm = ch.landmarks || {};
+  const faceRgb = ch.face_fill_rgb || [235, 200, 170];
+  const inkRgb = ch.ink_outline_rgb || [42, 32, 46];
+  const faceFill = `rgb(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]})`;
+  const inkCol = `rgb(${inkRgb[0]},${inkRgb[1]},${inkRgb[2]})`;
+  const emo = st.emotion || "warm";
+
+  // Smooth continuous lip-sync state from Engine 4
+  const fc = evalTrack(ch.facial_track, t, { open: 0, wide: 0, round: 0, viseme: "X" });
+  const openAmt = fc.open || 0;
+  const wideAmt = fc.wide || 0;
+  const roundAmt = fc.round || 0;
+
+  if (lm.mouth_center && openAmt > 0.08) {
+    const [mx, my] = deformVertex(lm.mouth_center[0], lm.mouth_center[1], w, h, st, t, ch.phase || 0);
+    const mw = (w * 0.055) * (0.78 + 0.45 * wideAmt - 0.25 * roundAmt);
+    const mh = Math.max(4, (h * 0.048) * openAmt);
+    ctx.save();
+    ctx.translate(mx, my);
+    // Soft feathered painted-face patch underneath active mouth so original closed mouth disappears cleanly
+    const pg = ctx.createRadialGradient(0, 0, mw * 0.5, 0, 0, mw * 1.65);
+    pg.addColorStop(0, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},0.95)`);
+    pg.addColorStop(0.7, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},0.72)`);
+    pg.addColorStop(1, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},0)`);
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.ellipse(0, 0, mw * 1.65, mh * 1.35 + 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Expressive interpolated cartoon mouth cavity + tongue + soft teeth highlight
+    ctx.beginPath();
+    ctx.moveTo(-mw, -mh * 0.22);
+    ctx.quadraticCurveTo(0, -mh * 0.42, mw, -mh * 0.22);
+    ctx.bezierCurveTo(mw * 0.92, mh * 1.15, -mw * 0.92, mh * 1.15, -mw, -mh * 0.22);
+    ctx.closePath();
+    ctx.save();
+    ctx.fillStyle = "#5B212E"; ctx.fill(); ctx.clip();
+    ctx.fillStyle = "#E87E90";
+    ctx.beginPath(); ctx.ellipse(0, mh * 0.72, mw * 0.62, mh * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+    if (openAmt > 0.35) {
+      ctx.fillStyle = "#FFFDF7";
+      ctx.fillRect(-mw * 0.65, -mh * 0.42, mw * 1.3, mh * 0.34);
+    }
+    ctx.restore();
+    ctx.strokeStyle = inkCol; ctx.lineWidth = 2.6; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Natural periodic eye blink + joyful ^ ^ laughing eyes!
+  const bc = (t + (ch.phase || 0) * 1.7) % 3.2;
+  const blink = (bc > 3.04) ? Math.sin(((bc - 3.04) / 0.16) * Math.PI) : 0;
+  const er = (lm.eye_radius || 0.022) * w;
+  if ((blink > 0.25 || emo === "delighted") && lm.left_eye && lm.right_eye) {
+    for (const ek of ["left_eye", "right_eye"]) {
+      const [ex, ey] = deformVertex(lm[ek][0], lm[ek][1], w, h, st, t, ch.phase || 0);
+      ctx.save(); ctx.translate(ex, ey);
+      const cover = emo === "delighted" ? 1.0 : blink;
+      const eg = ctx.createRadialGradient(0, 0, er * 0.4, 0, 0, er * 1.65);
+      eg.addColorStop(0, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},${(0.96 * cover).toFixed(2)})`);
+      eg.addColorStop(0.72, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},${(0.80 * cover).toFixed(2)})`);
+      eg.addColorStop(1, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},0)`);
+      ctx.fillStyle = eg;
+      ctx.beginPath(); ctx.arc(0, 0, er * 1.65, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = inkCol; ctx.lineWidth = 3.2; ctx.lineCap = "round";
+      ctx.beginPath();
+      if (emo === "delighted") {
+        ctx.arc(0, er * 0.3, er * 0.95, Math.PI * 1.15, Math.PI * 1.85);
+      } else {
+        ctx.arc(0, -er * 0.1, er * 0.92, Math.PI * 0.12, Math.PI * 0.88);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawAtmosphericEffects(lighting, cam, t) {
+  const kr = (lighting && lighting.key_light_rgb) || [255, 232, 170];
+  const kx = ((lighting && lighting.key_light_xy && lighting.key_light_xy[0]) || 0.72) * 1920;
+  const ky = ((lighting && lighting.key_light_xy && lighting.key_light_xy[1]) || 0.15) * 1080;
+
+  // 1. Soft Volumetric Light Shafts (subtle painterly sunbeams / moonlight rays)
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < 3; i++) {
+    const bx = kx - 220 + i * 210 - cam.x * 0.18;
+    const pulse = 0.065 + 0.02 * Math.sin(t * 1.1 + i * 1.8);
+    const grd = ctx.createLinearGradient(bx, ky, bx - 240, 1080);
+    grd.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},${(pulse * 1.5).toFixed(3)})`);
+    grd.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.moveTo(bx - 45, 0); ctx.lineTo(bx + 75, 0);
+    ctx.lineTo(bx - 90, 1080); ctx.lineTo(bx - 310, 1080);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // 2. Gently Drifting Golden Dust Motes / Fireflies
+  const moteCount = (lighting && lighting.is_twilight) ? 28 : 18;
+  for (let i = 0; i < moteCount; i++) {
+    const mx = ((i * 211 + t * (12 + (i % 5) * 4) - cam.x * 0.3) % 1960 + 1960) % 1960 - 20;
+    const my = 180 + ((i * 137) % 720) + Math.sin(t * 1.5 + i) * 24;
+    const a = 0.25 + 0.55 * Math.abs(Math.sin(t * 2.2 + i * 1.3));
+    const r = (i % 4 === 0) ? 5.5 : 3.2;
+    const mg = ctx.createRadialGradient(mx, my, 0.5, mx, my, r * 2.4);
+    mg.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},${a.toFixed(2)})`);
+    mg.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(mx, my, r * 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+window.loadScene = async function(scene) {
+  SCENE = scene;
+  const loads = [];
+  const env = scene.environment || {};
+  for (const key of ["layer_far_url", "layer_mid_url", "layer_fore_url"]) {
+    if (env[key]) loads.push(loadImg(env[key]).then(im => { IMAGES[key] = im; }));
+  }
+  for (const ch of (scene.characters || [])) {
+    if (ch.rgba_url) loads.push(loadImg(ch.rgba_url).then(im => { IMAGES[ch.char_id] = im; }));
+  }
+  await Promise.all(loads);
+  window.renderFrame(0);
+};
+
+window.renderFrame = function(t) {
+  if (!SCENE) return;
+  const cam = evalTrack(SCENE.camera, t, { x: 0, y: 0, zoom: 1.03 });
+  const env = SCENE.environment || {};
+  const lighting = env.lighting || {};
+
+  ctx.clearRect(0, 0, 1920, 1080);
+
+  // Layer 1: Far Painted Backdrop (0.28x subtle parallax)
+  if (IMAGES.layer_far_url) {
+    ctx.save();
+    const zFar = 1.0 + (cam.zoom - 1.0) * 0.45;
+    ctx.translate(960, 540); ctx.scale(zFar * 1.04, zFar * 1.04);
+    ctx.translate(-960 - cam.x * 0.28, -540 - cam.y * 0.28);
+    ctx.drawImage(IMAGES.layer_far_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  // Layer 2: Midground Stage + Characters (1.0x world camera transform)
+  ctx.save();
+  ctx.translate(960, 540); ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-960 - cam.x, -540 - cam.y);
+
+  if (IMAGES.layer_mid_url) {
+    ctx.drawImage(IMAGES.layer_mid_url, 0, 0, 1920, 1080);
+  }
+
+  for (const ch of (SCENE.characters || [])) {
+    const st = evalTrack(ch.keyframes, t, { x: 960, y: 920, facing: 1, walk_speed: 0, squash_y: 0, lean_rad: 0, head_tilt: 0, jump_y: 0, reach: 0, emotion: "warm" });
+    drawDeformedCharacter(ch, st, t, lighting);
+  }
+  ctx.restore();
+
+  // Atmospheric Light Shafts & Drifting Motes (binds characters into the painted world!)
+  drawAtmosphericEffects(lighting, cam, t);
+
+  // Layer 3: Foreground Framing Foliage (1.35x parallax depth!)
+  if (IMAGES.layer_fore_url) {
+    ctx.save();
+    const zFore = 1.0 + (cam.zoom - 1.0) * 1.15;
+    ctx.translate(960, 540); ctx.scale(zFore * 1.03, zFore * 1.03);
+    ctx.translate(-960 - cam.x * 1.35, -540 - cam.y * 1.25);
+    ctx.drawImage(IMAGES.layer_fore_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  // Subtle cohesive ambient light harmony glaze (unifies painted characters & background)
+  const amb = lighting.ambient_rgb || [245, 220, 185];
+  ctx.fillStyle = `rgba(${amb[0]},${amb[1]},${amb[2]},0.06)`;
+  ctx.fillRect(0, 0, 1920, 1080);
+};
+</script>
+</body>
+</html>

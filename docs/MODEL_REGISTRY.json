@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-11-28T11:46:00+05:30",
+  "hardware": {
+    "gpu": "NVIDIA RTX 5000 Ada Generation Laptop GPU",
+    "vram_mib": 16376,
+    "system_ram_gib": 62,
+    "driver": "595.99.02",
+    "cuda": "13.2"
+  },
+  "models": [
+    {
+      "id": "gemma4:26b",
+      "role": "Autonomous Director, Screenwriter, Semantic Rigging Vision & Diagnostic VQA",
+      "runtime": "ollama (127.0.0.1:11434)",
+      "size_gb": 18.0,
+      "quantization": "Ollama default",
+      "status": "active",
+      "notes": "Always pass think=false for JSON calls and call unload_gemma() before GPU diffusion/TTS."
+    },
+    {
+      "id": "Tongyi-MAI/Z-Image-Turbo",
+      "role": "Engine 1 (Character Art) & Engine 2 (Environment Art) painterly T2I/I2I",
+      "runtime": ".studio_ai_venv (diffusers)",
+      "location": "/home/viki/.cache/huggingface/hub/models--Tongyi-MAI--Z-Image-Turbo",
+      "precision": "bfloat16 (model_cpu_offload)",
+      "status": "active_approved",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "ZhengPeng7/BiRefNet",
+      "role": "Alpha matting for Engine 1 characters and transparent motion asset extraction",
+      "runtime": ".studio_ai_venv (transformers)",
+      "location": "/home/viki/.cache/huggingface/hub/models--ZhengPeng7--BiRefNet",
+      "status": "active",
+      "license": "MIT"
+    },
+    {
+      "id": "depth-anything/Depth-Anything-V2-Small-hf",
+      "role": "Engine 2 monocular depth estimation for 3-plane 2.5D parallax decomposition",
+      "runtime": ".studio_ai_venv (transformers)",
+      "location": "/home/viki/.cache/huggingface/hub/models--depth-anything--Depth-Anything-V2-Small-hf",
+      "status": "active_approved",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "Wan2.2-I2V-A14B-HighNoise-Q4_K_M",
+      "role": "Direct I2V & FLF2V character motion generation (High Noise expert)",
+      "runtime": "ComfyUI + ComfyUI-GGUF",
+      "path": "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/unet/Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf",
+      "size_bytes": 9651728896,
+      "quantization": "Q4_K_M",
+      "status": "active_baseline",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "Wan2.2-I2V-A14B-LowNoise-Q4_K_M",
+      "role": "Direct I2V & FLF2V character motion generation (Low Noise expert)",
+      "runtime": "ComfyUI + ComfyUI-GGUF",
+      "path": "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/unet/Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf",
+      "size_bytes": 9651728896,
+      "quantization": "Q4_K_M",
+      "status": "active_baseline",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "wan22_i2v_4step_loras",
+      "role": "4-step Lightx2v distillation LoRAs for Wan 2.2 I2V High/Low Noise",
+      "runtime": "ComfyUI",
+      "paths": [
+        "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/loras/wan22_i2v_4step_high_noise.safetensors",
+        "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/loras/wan22_i2v_4step_low_noise.safetensors"
+      ],
+      "size_bytes_each": 1226977424,
+      "status": "active_baseline"
+    },
+    {
+      "id": "Wan2.2-S2V-14B-Q4_K_M",
+      "role": "Audio-conditioned facial animation / lip-sync benchmark",
+      "runtime": "ComfyUI + ComfyUI-GGUF (WanSoundImageToVideo)",
+      "path": "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/unet/Wan2.2-S2V-14B-Q4_K_M.gguf",
+      "source": "QuantStack/Wan2.2-S2V-14B-GGUF",
+      "size_bytes": 13861697120,
+      "quantization": "Q4_K_M",
+      "verified_peak_vram_mb": 14469.0,
+      "status": "experimental",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "wav2vec2_large_english_fp16",
+      "role": "Audio encoder for WanSoundImageToVideo (Wan 2.2 S2V)",
+      "runtime": "ComfyUI (AudioEncoderLoader)",
+      "path": "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/audio_encoders/wav2vec2_large_english_fp16.safetensors",
+      "source": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+      "size_bytes": 630997322,
+      "status": "experimental"
+    },
+    {
+      "id": "umt5_xxl_fp8_e4m3fn_scaled",
+      "role": "Shared Wan 2.2 T5 text encoder (loaded on CPU to preserve VRAM)",
+      "runtime": "ComfyUI (CLIPLoader device=cpu)",
+      "path": "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "size_bytes": 6735906897,
+      "status": "active"
+    },
+    {
+      "id": "wan_2.1_vae",
+      "role": "Shared Wan 2.2 video VAE",
+      "runtime": "ComfyUI (VAELoader)",
+      "path": "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/vae/wan_2.1_vae.safetensors",
+      "size_bytes": 253815318,
+      "status": "active"
+    },
+    {
+      "id": "unsloth/orpheus-3b-0.1-ft",
+      "role": "Engine 5 expressive multi-voice cartoon TTS with nonverbal tags",
+      "runtime": ".qwen_tts_venv",
+      "location": "/home/viki/.cache/huggingface/hub/models--unsloth--orpheus-3b-0.1-ft",
+      "status": "active",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "Systran/faster-whisper-base.en",
+      "role": "Word-level speech alignment for Engine 4 phoneme curves",
+      "runtime": "main venv (faster-whisper 1.2.1, CPU int8)",
+      "location": "/home/viki/.cache/huggingface/hub/models--Systran--faster-whisper-base.en",
+      "status": "active",
+      "license": "MIT"
+    },
+    {
+      "id": "Comfy-Org/TRELLIS.2",
+      "role": "Archived 3D sculpting backend (DO NOT USE — 3D stopped by human)",
+      "paths": [
+        "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/diffusion_models/trellis_2_int8_convrot.safetensors",
+        "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/vae/trellis_2_shape_vae_bf16.safetensors",
+        "/home/viki/.gemini/antigravity/scratch/yt_autopilot/ComfyUI/models/vae/trellis_2_texture_vae_bf16.safetensors"
+      ],
+      "status": "archived_do_not_use",
+      "license": "MIT"
+    }
+  ]
+}

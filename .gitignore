@@ -1,0 +1,50 @@
+# Python & Test caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Node / Playwright
+node_modules/
+runtime/node_modules/
+
+# Generated media, outputs, SQLite DBs & caches
+output/
+experiments/**/output/
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.sqlite
+*.db
+
+# Model checkpoints & weights
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.bin
+*.ckpt
+
+# Secrets & environment files
+.env
+.env.*
+*credentials*.json
+*token*.json
+*.pem
+*.key
+
+# Generated local benchmark artifacts and media
+benchmarks/
+*.zip
+*.webm
+*.gif
+*.flac
+*.ogg

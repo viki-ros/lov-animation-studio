@@ -1,0 +1,438 @@
+{
+  "schema_version": "1.0",
+  "handoff_timestamp": "2026-11-28",
+  "repo_root": "/home/viki/.gemini/antigravity/scratch/lov_animation_studio",
+  "running_tasks": [],
+  "pending_downloads": [],
+  "smoke_tests": {
+    "command": "PYTHONPATH=src \"/home/viki/Projects/youtube content/.venv/bin/pytest\" -v tests/test_contracts_and_compiler.py",
+    "passed": 3,
+    "failed": 0,
+    "duration_s": 0.25,
+    "engine_imports_ok": true
+  },
+  "latest_benchmarks": {
+    "track1_motion_graph_10s": {
+      "status": "completed",
+      "human_approved": false,
+      "human_feedback": "Character animation remains visibly jittery and stuttering. Motion quality has NOT received human approval. Do NOT mark character animation as solved.",
+      "v1_render_s": 31.95,
+      "v2_zero_diff_render_s": 36.71,
+      "bridge_gen_s": 76.56,
+      "bridge_peak_vram_mb": 14116.0,
+      "drive_sbs": "https://drive.google.com/file/d/1r0fM6c0rNCXkM0b1LsvSTAKOaSD2n6Zz/view",
+      "drive_v1": "https://drive.google.com/file/d/1pLUI0-oZwdZXeZXtXpjZ_0M99kFHE6zA/view",
+      "drive_v2": "https://drive.google.com/file/d/1MRAqymagTrZmPB7bm3Y2I8Pwh13Azywu/view"
+    },
+    "track2_wan_s2v_4s": {
+      "status": "completed",
+      "human_approved": null,
+      "wall_s": 516.75,
+      "peak_vram_mb": 14469.0,
+      "s2v_pearson_r": 0.116,
+      "i2v_pearson_r": -0.008,
+      "finding": "16 GB VRAM feasible and preserves gouache texture cleanly, but mouth amplitude on non-human cartoon badger snout is overly conservative and slow (8.6 min/4s without speed LoRA).",
+      "drive_sbs": "https://drive.google.com/file/d/1wqOctgv--5o26W_ShwXjs3GJXjsAsmys/view",
+      "drive_s2v": "https://drive.google.com/file/d/1XSAvjmb-I6mz0QJ3QOifcEsArq_geX_R/view"
+    },
+    "p0_motion_registration_candidate": {
+      "status": "human_rejected",
+      "human_approved": false,
+      "comparison_drive": "https://drive.google.com/file/d/1rv-IcO0OF1x7dT7wxATRRzisTwfxC9Ba/view",
+      "candidate_drive": "https://drive.google.com/file/d/16XqdHMoCGHWU_owj6DrMl9mz3vT88yLv/view",
+      "output_dir": "../output/motion_jitter_p0",
+      "duration_s": 10,
+      "fps": 24,
+      "candidate_resolution": [
+        1920,
+        1080
+      ],
+      "wall_s": 158.56,
+      "diffusion_jobs": 0,
+      "finding": "Implemented fixed union RGBA registration, canonical character scale, RGB optical-flow exact-speed retiming, and matched source root displacement. Flow disocclusions, contact and pose seams require human review.",
+      "human_feedback": "Visible jitter remains, primarily clip stitching and environment grounding/fit. See read-only LOV_P0_DIAGNOSTIC_REPORT.md."
+    },
+    "p02_stitch_grounding": {
+      "status": "human_provisionally_accepted",
+      "human_approved": true,
+      "output_dir": "../output/motion_p02_stitch_grounding_v1",
+      "frames": 84,
+      "fps": 16,
+      "duration_s": 5.25,
+      "entry_point": "scripts/run_p02_stitch_grounding_test.py",
+      "diffusion_jobs": 0,
+      "model_downloads": 0,
+      "pytest_passed": 16,
+      "seams_source_contact_aligned_iou": [
+        0.9958658453,
+        0.9917981857
+      ],
+      "floor_separation_px": 0,
+      "limitation": "Not integrated into production. Toe drift not uniformly improved; 16fps cadence, weight, subtle shadows and remaining source motion require human review.",
+      "candidate_drive": "https://drive.google.com/file/d/1BlmoI7x0IAo_BAzafV2E-7x09FmeTZ_9/view",
+      "comparison_drive": "https://drive.google.com/file/d/1SKd7Vc4rgVI6FpmvAU3mpQa9sncuYWkQ/view",
+      "report_drive": "https://docs.google.com/document/d/1caHI1sEf8L-wGnhyeuCDuLI1F7PxN0oB/edit",
+      "local_report": "docs/reports/2026-11-28_LOV_P02_v001_REPORT.md",
+      "local_archive": "benchmarks/2026-11-28_P02_v001",
+      "drive_folder": "https://drive.google.com/drive/folders/1CakunD03nZheh4eGZB3Sob5-Ba5XhKgj",
+      "upload_status": "8 artifacts verified by metadata and local byte size",
+      "approval_scope": "P0.2 improvement provisionally accepted for isolated P0.3 stress validation only; not production integration",
+      "human_feedback": "Human review positive; improvement accepted provisionally in P0.3 request."
+    },
+    "p03_stress_test": {
+      "status": "independently_reviewed_defects_unresolved_P04_authorized",
+      "human_approved": false,
+      "entry_point": "scripts/run_p03_stress_test.py",
+      "missing_assets": [
+        "carry",
+        "pivot",
+        "setdown",
+        "idle"
+      ],
+      "local_archive": "benchmarks/2026-11-28_P03_v001",
+      "preflight_report": "docs/reports/2026-11-28_LOV_P03_v001_ASSET_GAPS.md",
+      "frames": 480,
+      "fps": 16,
+      "duration_s": 30,
+      "pytest_passed": 21,
+      "local_report": "docs/reports/2026-11-28_LOV_P03_v001_REPORT.md",
+      "candidate_drive": "https://drive.google.com/file/d/1SIzMOMRoeFcMAhORwy_8bQGNodIAmEtJ/view?usp=drivesdk",
+      "comparison_drive": "https://drive.google.com/file/d/1wAMqQgUE65qqBmHCB_s0xp5myWLAAU4b/view?usp=drivesdk",
+      "report_drive": "https://docs.google.com/document/d/1P5KTtLNaep9FJ6KZ2BKWv9JnYq2I82ao/edit",
+      "drive_folder": "https://drive.google.com/drive/folders/18aTeU-wjl_qdBNlD7QPNbPc7ZZI7eThl",
+      "limitations": [
+        "carry is a small shuffle",
+        "pot shrinks during setdown",
+        "Pip gaze does not establish reciprocal interaction",
+        "contact velocity changes; no no-slip claim"
+      ],
+      "production_engine_modified": false,
+      "model_downloads": 0,
+      "sampled_peak_vram_mib": 13837,
+      "upload_status": "15 task artifacts verified by metadata, exact byte size and intended parent",
+      "human_feedback": "User supplied independent sampled-MP4 review:overall6.5/10; high color/lighting/texture/facial/grounding/prop/interaction defects; P04 same-sequence processing explicitly authorized."
+    },
+    "p04_appearance": {
+      "status": "human_accepted_experimental_appearance_baseline",
+      "human_approved": true,
+      "production_eligible": false,
+      "entry_point": "scripts/run_p04_appearance_test.py",
+      "local_archive": "benchmarks/2026-11-28_P04_v001",
+      "local_report": "docs/reports/2026-11-28_LOV_P04_v001_REPORT.md",
+      "local_contract": "docs/P04_APPEARANCE_CONTRACT.md",
+      "frames": 480,
+      "fps": 16,
+      "duration_s": 30,
+      "motion_reuse_percent": 100,
+      "new_model_downloads": 0,
+      "new_motion_frames": 0,
+      "gpu_model_loads": 0,
+      "sampled_whole_device_peak_vram_mib": 2388,
+      "pipeline_wall_s": 99.34425917296903,
+      "candidate_render_encode_wall_s": 61.17386915296083,
+      "pytest_passed": 27,
+      "candidate_drive": "https://drive.google.com/file/d/16v0y7c9NJPtikf1GqWRZDIW9VvkiNlNk/view?usp=drivesdk",
+      "comparison_drive": "https://drive.google.com/file/d/1av0AOZdP4VNiCZlk6YlDVDxQzv2GlyVy/view?usp=drivesdk",
+      "report_drive": "https://docs.google.com/document/d/1x2lG0VObNuFJ0gw8XbG22oJpUxJ3YAzU/edit",
+      "drive_folder": "https://drive.google.com/drive/folders/1sr1iGsgTUwXQXbtLB1vtHqkZKivfTmmg",
+      "upload_status": "12 task artifacts verified by metadata and exact local bytes",
+      "seam_material_measurements_improved": 12,
+      "seam_material_measurements_total": 27,
+      "limitations": [
+        "color likelihoods are not validated semantics",
+        "no automated anatomy detector or structure repair",
+        "15/27seam color measurements regress",
+        "prop size/foot dynamics/gaze/staging unchanged",
+        "2D light approximation, not physical relighting"
+      ],
+      "approval_scope": "Experimental appearance baseline only; not blanket production approval",
+      "human_feedback": "Positive human visual review explicitly confirmed in P0.5 request."
+    },
+    "p05_performance": {
+      "status": "human_rejected_interaction_quality",
+      "human_approved": false,
+      "production_eligible": false,
+      "local_archive": "benchmarks/2026-11-28_P05_v001",
+      "entry_point": "scripts/render_p05_performance.py",
+      "preflight_report": "docs/reports/2026-11-28_LOV_P05_v001_PREFLIGHT.md",
+      "preflight_drive": "https://docs.google.com/document/d/1f28eLW6x15t_6qKWGbC81CHQL_3nK1Va/edit",
+      "drive_folder": "https://drive.google.com/drive/folders/1OtE-w7AXA93OeNcDfQ60C7Pe2yj78b8q",
+      "local_report": "docs/reports/2026-11-28_LOV_P05_v001_REPORT.md",
+      "local_contract": "docs/P05_PERFORMANCE_CONTRACT.md",
+      "frames": 416,
+      "fps": 16,
+      "duration_s": 26,
+      "pytest_passed": 33,
+      "model_downloads": 0,
+      "production_engine_modified": false,
+      "new_motion_assets": 6,
+      "new_native_motion_frames": 350,
+      "destination_root_proxy_error_world_px": [
+        1.2891970116008906,
+        1.1289335948413282
+      ],
+      "critical_failure_frame": 297,
+      "critical_failure": "Generated unrequested human/gift; largest-component alpha extraction selects human over Pip",
+      "unresolved_failures": [
+        "Pip semantic/identity failure",
+        "pot follows red strap",
+        "hand/prop occlusion unresolved",
+        "object placement error44px",
+        "true gaze/orientation and anatomy unmeasured",
+        "foot grounding incomplete"
+      ],
+      "human_gate": "P05 human REJECTED; authorized P051 isolated work now delivered pending review; no P06",
+      "upload_status": "18 artifacts verified by connected-account metadata and exact local bytes; manifest self verification separately retained",
+      "candidate_drive": "https://drive.google.com/file/d/1fAjBXtQjCLBmNXYjSm4fMqsiYScoafkR/view?usp=drivesdk",
+      "report_drive": "https://docs.google.com/document/d/1QoFbhROY04uk6L775OlJW2qvS_Zyho--/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true",
+      "full_audit_drive": "https://drive.google.com/file/d/1MDoq2Q-s13HLYNAVOQ3K6x62owa-TWmP/view?usp=drivesdk",
+      "comparison_drive": "https://drive.google.com/file/d/1lh8FcfybvBp7FKnnKYcZ2-SefgU9DsL5/view?usp=drivesdk",
+      "manifest": "benchmarks/2026-11-28_P05_v001/drive_manifest.json",
+      "manifest_upload_verification": "benchmarks/2026-11-28_P05_v001/manifest_upload_verification.json",
+      "index_guide_verification": "benchmarks/2026-11-28_P05_v001/index_guide_verification.json",
+      "human_feedback": "P05 rejected; preserve useful locomotion, registration, scheduling and appearance. P051 isolated experiments authorized."
+    },
+    "p051_constrained": {
+      "status": "isolated_experiments_complete_failed_interaction_gate_pending_human_review",
+      "human_approved": false,
+      "local_archive": "benchmarks/2026-11-28_P051_v001",
+      "production_eligible": false,
+      "full26s_rebuilt": false,
+      "entry_point": "scripts/run_p051_isolated.py",
+      "local_report": "docs/reports/2026-11-28_LOV_P051_v001_REPORT.md",
+      "local_contract": "docs/P051_CONSTRAINED_PERFORMANCE_CONTRACT.md",
+      "feature_screened_frames": 407,
+      "semantic_reviewed_frames": 171,
+      "known_bad_rejected": 2,
+      "content_clear_clips": 5,
+      "content_clear_uncertain_deferrals": 4,
+      "library_admissions": 0,
+      "independent_contact_verified": 0,
+      "independent_contact_audit_observations": 10,
+      "hand_disagreement_world_px": [
+        16.168868,
+        50.618824
+      ],
+      "reaction_frames": 49,
+      "reaction_fps": 16,
+      "true_gaze_accuracy": "not measured",
+      "pytest_passed": 40,
+      "new_motion_generation_jobs": 0,
+      "model_downloads": 0,
+      "production_engine_modified": false,
+      "drive_folder": "https://drive.google.com/drive/folders/1Z7qdDDTsRD9p8HA4ynoOIPqKBi60j8k7",
+      "human_gate": "STOP pending human owner and ChatGPT; choose observation/annotation/model evaluation path; no P06",
+      "upload_status": "17task artifacts verified by metadata/title/MIME/parent/exact local bytes; manifest self verification separate; root index/guide synchronized and verified",
+      "report_drive": "https://docs.google.com/document/d/15Fs-pI2MFkcfhGtbc7HORSfERdV6-oAs/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true",
+      "review_reel_drive": "https://drive.google.com/file/d/1wkJRR2UzryIPh3XnHILvx2mtXc6MNz7O/view?usp=drivesdk",
+      "candidate_drive": "https://drive.google.com/file/d/1VOc80Hj_NU0nRrcRPHbUBhVpQ0NrbRzl/view?usp=drivesdk",
+      "manifest": "benchmarks/2026-11-28_P051_v001/drive_manifest.json",
+      "manifest_drive": "https://drive.google.com/file/d/1ykBYzy8pm-ogzA4mVXKLifwF5oQMk26I/view?usp=drivesdk",
+      "manifest_upload_verification": "benchmarks/2026-11-28_P051_v001/manifest_upload_verification.json",
+      "index_guide_verification": "benchmarks/2026-11-28_P051_v001/index_guide_verification.json"
+    },
+    "p052_control_first": {
+      "status": "completed_visual_feasibility_failed_pending_human_review",
+      "human_approved": false,
+      "local_archive": "benchmarks/2026-11-28_P052_v001",
+      "full_scene_rebuilt": false,
+      "P06_started": false,
+      "production_eligible": false,
+      "local_report": "docs/reports/2026-11-28_LOV_P052_v001_REPORT.md",
+      "local_architecture": "docs/P052_CONTROL_FIRST_ARCHITECTURE.md",
+      "pytest_passed": 45,
+      "fps": 16,
+      "frames_per_test": 72,
+      "duration_per_test_s": 4.5,
+      "baseline_hashes_verified": 79,
+      "model_downloads": 0,
+      "gpu_probe_status": "inconclusive: VAE OOM with concurrent Ollama residency after unload call",
+      "new_generated_output_frames": 0,
+      "drive_folder": "https://drive.google.com/drive/folders/149pcvsCOJsUxzQxWhQgus5w-_Mr2McZX",
+      "human_gate": "STOP for human/ChatGPT; reviewed layered assets and independent annotation before next experiment; no P06",
+      "report_drive": "https://docs.google.com/document/d/1RIkcuxcFXRKo2n4ravehNqbD2JBcj0o9/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true",
+      "review_drive": "https://drive.google.com/file/d/1WcF0Nsaa_Sco-0GOKA9nHumK3LKTI75H/view?usp=drivesdk",
+      "manifest": "benchmarks/2026-11-28_P052_v001/drive_manifest.json",
+      "upload_status": "19artifacts exact-size/title/MIME/parent verified; manifest self verification separate; index/guide verified",
+      "manifest_drive": "https://drive.google.com/file/d/1wRgMIjFRdQkPpc7Fr0vX9C9bUjNyOIA_/view?usp=drivesdk",
+      "manifest_upload_verification": "benchmarks/2026-11-28_P052_v001/manifest_upload_verification.json",
+      "index_guide_verification": "benchmarks/2026-11-28_P052_v001/index_guide_verification.json"
+    }
+  },
+  "immediate_next_priority": "Reviewed layered reference art and mesh/contact repair; YTA integration deferred",
+  "reporting_protocol": {
+    "mandatory": "AGENTS.md section 6",
+    "status": "P052 report and19task artifacts verified; root index/guide synchronized and exact-size read back; STOP human/ChatGPT review",
+    "index_path": "docs/DEVELOPMENT_INDEX.md",
+    "drive_locations_path": "docs/DRIVE_LOCATIONS.json",
+    "drive_index": "https://docs.google.com/document/d/1lHlcUMbqAwUT6k3KYik0AgoMM1y55Voa/edit",
+    "latest_task_report": "docs/reports/2026-11-28_LOV_P052_v001_REPORT.md"
+  },
+  "drive_organization": {
+    "status": "complete; uploads verified",
+    "moves_verified": 41,
+    "locations": "docs/DRIVE_LOCATIONS.json",
+    "guide": "docs/DRIVE_GUIDE.md",
+    "report": "docs/reports/2026-11-28_LOV_drive_organization_v001_REPORT.md",
+    "report_drive": "https://docs.google.com/document/d/1P3KSkl9E7thyRYEZxop5F599wbtnCm6S/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true",
+    "human_gate": "P052 STOP human/ChatGPT review; P04 experimental appearance accepted; no fullscene/P06"
+  },
+  "studio_vision": {
+    "document": "docs/STUDIO_VISION.md",
+    "originals_episode_duration_s": 530,
+    "shorts_integration": "future separate adapter; keep engine independent",
+    "human_final_approval_required": true
+  },
+  "production_readiness": {
+    "status": "stage1_contract_and_gap_audit_UNAPPROVED",
+    "production_ready": false,
+    "report": "docs/reports/2026-11-30_LOV_READINESS_v001_REPORT.md",
+    "archive": "benchmarks/2026-11-30_readiness_v001",
+    "next": "review and complete layered reference art before another animation repair",
+    "upload_status": "5 artifacts exact-byte/title/MIME/parent verified",
+    "drive_folder": "https://drive.google.com/drive/folders/1jRQM0sy7Rzzh_MgemJbQxNoL8iRC6GhR",
+    "deliverables": [
+      {
+        "name": "2026-11-30_LOV_READINESS_v001_REPORT.md",
+        "url": "https://docs.google.com/document/d/1v822YyicM80rSgiNj3pQQ7jUAqEVnC4d/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true"
+      },
+      {
+        "name": "2026-11-30_LOV_READINESS_v001_EVIDENCE.zip",
+        "url": "https://drive.google.com/file/d/1SndVsLl9VJi9zBi00WxhlB3F589jD3Qn/view?usp=drivesdk"
+      },
+      {
+        "name": "PAINTED_REFERENCE_PACK.md",
+        "url": "https://docs.google.com/document/d/1Jo38Z_0hvlOiFN62MhLsiRv-SbNJ-2h7/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true"
+      },
+      {
+        "name": "readiness_audit.json",
+        "url": "https://drive.google.com/file/d/1SXnVkjLvAmlYOE5RZaWl0MDdRRIW3Y18/view?usp=drivesdk"
+      },
+      {
+        "name": "P052_EXISTING_DEFECTS_CONTEXT.jpg",
+        "url": "https://drive.google.com/file/d/1CGHW0hamRuNfFFx-lKhl1uz2jUR2OsST/view?usp=drivesdk"
+      }
+    ]
+  },
+  "viki_runtime_v001": {
+    "status": "isolated_local_director_runtime_test_complete_UNAPPROVED",
+    "report": "docs/reports/2026-11-30_LOV_VIKI_RUNTIME_v001_REPORT.md",
+    "archive": "benchmarks/2026-11-30_VIKI_RUNTIME_v001",
+    "runtime": "Rev2D",
+    "seconds": 6,
+    "fps": 24,
+    "frames": 144,
+    "human_approved": false,
+    "production_ready": false,
+    "new_model_downloads": 0,
+    "upstream_tests": {
+      "passed": 2644,
+      "failed": 3,
+      "skipped": 68
+    },
+    "lov_tests_passed": 57,
+    "limitations": [
+      "subdued avatar movement",
+      "rough eyelids",
+      "no articulated limbs/walk/grasp tested"
+    ],
+    "uploads": "7 files exact-byte/name/MIME/parent readback verified",
+    "deliverables": [
+      {
+        "name": "VIKI_REV2D_6s_1080p_UNAPPROVED.mp4",
+        "url": "https://drive.google.com/file/d/10uLq_evjA2WR571IKNWUhKgnCrwWwBhu/view?usp=drivesdk"
+      },
+      {
+        "name": "VIKI_SOURCE_vs_REV2D_NORMAL_THEN_SLOW.mp4",
+        "url": "https://drive.google.com/file/d/1UwrXA9qCTM-fl_0IwuHTW4-SPvrRJVZf/view?usp=drivesdk"
+      },
+      {
+        "name": "VIKI_FACE_CONTACT_SHEET.png",
+        "url": "https://drive.google.com/file/d/1ZxGQ5lDRn-0rwbHlEZyLdbFMxWbyikwi/view?usp=drivesdk"
+      },
+      {
+        "name": "VIKI_BLINK_TIMING_AUDIT.png",
+        "url": "https://drive.google.com/file/d/1ypuIh-cg-xPfOjRb-v8ZP2YBhOdtCw66/view?usp=drivesdk"
+      },
+      {
+        "name": "VIKI_BLINK_EXTREMES.png",
+        "url": "https://drive.google.com/file/d/1BL_mgYdQdWVpP-mpbwi40s7nVUwU3ATL/view?usp=drivesdk"
+      },
+      {
+        "name": "2026-11-30_LOV_VIKI_RUNTIME_v001_REPORT.md",
+        "url": "https://docs.google.com/document/d/1WZogmaTgpav_sGaEHFp486MzdRpdOLJN/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true"
+      },
+      {
+        "name": "VIKI_RUNTIME_v001_ENGINEERING_EVIDENCE.zip",
+        "url": "https://drive.google.com/file/d/1nZzGUvTKq8CMkA5wWoVKzaVeGgqoifqT/view?usp=drivesdk"
+      }
+    ],
+    "gate": "Stop for human/ChatGPT review; no P06 or production integration"
+  },
+  "viki_openbone_v001": {
+    "status": "isolated_benchmark_complete_visual_failure_UNAPPROVED",
+    "report": "docs/reports/2026-11-30_LOV_VIKI_OPENBONE_v001_REPORT.md",
+    "archive": "benchmarks/2026-11-30_VIKI_OPENBONE_v001",
+    "human_approved": false,
+    "ik_target": "numeric only",
+    "inverted_triangle_frames": 105,
+    "boot_LK_max_proxy_px": 3.34,
+    "uploads": "5 exact-byte/name/MIME/parent readback verified",
+    "deliverables": [
+      {
+        "name": "VIKI_OPENBONE_REACH_1080p_UNAPPROVED.mp4",
+        "url": "https://drive.google.com/file/d/1bk8yuXOczhPbRPNjZf_vCdFLqZcwVpry/view?usp=drivesdk"
+      },
+      {
+        "name": "VIKI_SOURCE_vs_OPENBONE_NORMAL_SLOW.mp4",
+        "url": "https://drive.google.com/file/d/1gL7BGy-M01GtUhyHCN_lyTkA1BfCIx9r/view?usp=drivesdk"
+      },
+      {
+        "name": "VIKI_OPENBONE_REACH_AUDIT.png",
+        "url": "https://drive.google.com/file/d/1gDH5ROZA2iuy_68ohbnq2J8K3gBKBJHu/view?usp=drivesdk"
+      },
+      {
+        "name": "2026-11-30_LOV_VIKI_OPENBONE_v001_REPORT.md",
+        "url": "https://docs.google.com/document/d/19_MepTU6zAVudS6Eu65bk_2N9CGFFHPY/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true"
+      },
+      {
+        "name": "VIKI_OPENBONE_ENGINEERING_EVIDENCE.zip",
+        "url": "https://drive.google.com/file/d/1Za8XtUG-1KfKzjEkZvJXdeQlrAih4g9N/view?usp=drivesdk"
+      }
+    ],
+    "gate": "Stop for human and ChatGPT review; no production integration or P06"
+  },
+  "character_compiler_v001": {
+    "status": "partial_implementation_UNAPPROVED",
+    "report": "docs/reports/2026-11-30_LOV_CHARACTER_COMPILER_v001_REPORT.md",
+    "archive": "benchmarks/2026-11-30_CHARACTER_COMPILER_v001",
+    "human_approved": false,
+    "production_ready": false,
+    "failed_img2img_open_hand": true,
+    "deliverables": [
+      {
+        "name": "2026-11-30_LOV_CHARACTER_COMPILER_v001_REPORT.md",
+        "url": "https://docs.google.com/document/d/1C8viK415auRs00A-Fau1px5UBZHvB6Gx/edit?usp=drivesdk&ouid=105389567770499084221&rtpof=true&sd=true"
+      },
+      {
+        "name": "CHARACTER_COMPILER_VISUAL_AUDIT.jpg",
+        "url": "https://drive.google.com/file/d/1ylRPrgLhZRB_-imQCnjo2IFVhtW-ly90/view?usp=drivesdk"
+      },
+      {
+        "name": "candidate.png",
+        "url": "https://drive.google.com/file/d/1S9GLwEbbCfcdh_wpvbtdSRbL-7DSpT5Y/view?usp=drivesdk"
+      },
+      {
+        "name": "CHARACTER_COMPILER_EVIDENCE.zip",
+        "url": "https://drive.google.com/file/d/1GpA1xDI4A37LU6PM4jcgX3FJAvr741Z-/view?usp=drivesdk"
+      }
+    ],
+    "gate": "human and ChatGPT review, no production integration or P06"
+  },
+  "gemma_character_v001": {
+    "status": "unapproved, pending human and ChatGPT review",
+    "archive": "/home/viki/.gemini/antigravity/scratch/lov_animation_studio/benchmarks/2026-11-30_GEMMA_CHARACTER_v001",
+    "drive_folder": "https://drive.google.com/drive/folders/1lH8pd-xRiFVFunXx4CDW9EWHhHS4geRt",
+    "report": "https://docs.google.com/document/d/14g2AW-vzQZsXcsCdHlFQIbBWrKAdeSER/edit?usp=drivesdk"
+  }
+}

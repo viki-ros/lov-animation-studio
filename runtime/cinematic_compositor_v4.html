@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LOV Studio — Hierarchical Articulation & Close-Up Facial Performance Compositor V4</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #121620; }
+  canvas { display: block; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+// ============================================================================
+// LOV Cinematic Compositor V4 — Performance & Acting Upgrade
+// - True Hierarchical Semantic Articulation (Appendages, Legs, Torso, Arms, Head)
+// - Local Mesh Deformation on Painted Head (Real Jaw Drop + Cheek Lift!)
+// - Phoneme-Aligned Coarticulated Facial Acting (B/F/G/E/D/C/X + Blinks + Brows + Gaze)
+// - Multi-Cut Cinematic Shot Selection (Medium, Speaker Close-Ups, Reaction Shots)
+// - 2.5D Multi-Plane Painted Parallax, Volumetric Light Shafts & Contact Shadows
+// ============================================================================
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+let SCENE = null;
+const IMAGES = {};
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+function evalTrack(keys, t, fallback) {
+  if (!keys || keys.length === 0) return fallback;
+  if (t <= keys[0].t) return keys[0];
+  if (t >= keys[keys.length - 1].t) return keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t >= a.t && t <= b.t) {
+      const u = smoothstep((t - a.t) / Math.max(1e-4, b.t - a.t));
+      const out = {};
+      for (const k of Object.keys(a)) {
+        out[k] = (typeof a[k] === "number" && typeof b[k] === "number") ? lerp(a[k], b[k], u) : a[k];
+      }
+      return out;
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+function loadImg(url) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error("Failed to load " + url));
+    im.src = url;
+  });
+}
+
+function drawTexturedTriangle(img, x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.closePath();
+  ctx.clip();
+  const denom = u0 * (v1 - v2) - v0 * (u1 - u2) + (u1 * v2 - v1 * u2);
+  if (Math.abs(denom) < 1e-4) { ctx.restore(); return; }
+  const m11 = (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - v1 * x2)) / denom;
+  const m12 = (u0 * (x1 - x2) - x0 * (u1 - u2) + (u1 * x2 - x1 * u2)) / denom;
+  const m21 = (y0 * (v1 - v2) - v0 * (y1 - y2) + (y1 * v2 - v1 * y2)) / denom;
+  const m22 = (u0 * (y1 - y2) - y0 * (u1 - u2) + (u1 * y2 - y1 * u2)) / denom;
+  const dx  = (u0 * (v1 * x2 - v2 * x1) - v0 * (u1 * x2 - u2 * x1) + x0 * (u1 * v2 - u2 * v1)) / denom;
+  const dy  = (u0 * (v1 * y2 - v2 * y1) - v0 * (u1 * y2 - u2 * y1) + y0 * (u1 * v2 - u2 * v1)) / denom;
+  ctx.transform(m11, m21, m12, m22, dx, dy);
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+
+// Local mesh deformation on the painted HEAD layer: real jaw drop, cheek lift & painted eyebrow lift!
+function drawDeformedHead(img, box, lm, w, h, jawOpen, cheekLift, browLift) {
+  const bx0 = clamp(box[0] - 0.04, 0, 1), by0 = clamp(box[1] - 0.04, 0, 1);
+  const bx1 = clamp(box[2] + 0.04, 0, 1), by1 = clamp(box[3] + 0.04, 0, 1);
+  const mc = lm.mouth_center || [0.5, 0.32];
+  const lb = lm.left_brow || [0.45, 0.22];
+  const rb = lm.right_brow || [0.55, 0.22];
+  const cols = 6, rows = 8;
+  const grid = [];
+  for (let r = 0; r <= rows; r++) {
+    const row = [];
+    const v = lerp(by0, by1, r / rows);
+    for (let c = 0; c <= cols; c++) {
+      const u = lerp(bx0, bx1, c / cols);
+      let dx = 0, dy = 0;
+      // 1. Jaw drops downward smoothly below mouth center!
+      const dJaw = Math.exp(-Math.pow((u - mc[0]) / 0.14, 2)) * clamp((v - (mc[1] - 0.02)) / 0.12, 0, 1);
+      dy += jawOpen * h * 0.024 * dJaw;
+      // 2. Cheeks lift gently on smiling vowels / delighted expressions!
+      const dCheekL = Math.exp(-(Math.pow((u - (mc[0] - 0.08)) / 0.07, 2) + Math.pow((v - (mc[1] - 0.02)) / 0.07, 2)));
+      const dCheekR = Math.exp(-(Math.pow((u - (mc[0] + 0.08)) / 0.07, 2) + Math.pow((v - (mc[1] - 0.02)) / 0.07, 2)));
+      dy -= cheekLift * h * 0.012 * (dCheekL + dCheekR);
+      dx += cheekLift * w * 0.008 * (dCheekR - dCheekL);
+      // 3. Painted eyebrows lift organically on vocal emphasis & surprise (ZERO drawn double-brows!)
+      const dBrowL = Math.exp(-(Math.pow((u - lb[0]) / 0.06, 2) + Math.pow((v - lb[1]) / 0.05, 2)));
+      const dBrowR = Math.exp(-(Math.pow((u - rb[0]) / 0.06, 2) + Math.pow((v - rb[1]) / 0.05, 2)));
+      dy -= browLift * h * 0.018 * (dBrowL + dBrowR);
+      row.push({
+        x: (u - 0.5) * w + dx,
+        y: (v - 0.94) * h + dy,
+        u: u * img.width,
+        v: v * img.height,
+      });
+    }
+    grid.push(row);
+  }
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const p00 = grid[r][c], p10 = grid[r][c + 1];
+      const p01 = grid[r + 1][c], p11 = grid[r + 1][c + 1];
+      drawTexturedTriangle(img, p00.x, p00.y, p10.x, p10.y, p11.x, p11.y, p00.u, p00.v, p10.u, p10.v, p11.u, p11.v);
+      drawTexturedTriangle(img, p00.x, p00.y, p11.x, p11.y, p01.x, p01.y, p00.u, p00.v, p11.u, p11.v, p01.u, p01.v);
+    }
+  }
+}
+
+function drawPartRotated(img, pivot, rotRad, w, h, scaleX = 1.0, scaleY = 1.0, tx = 0, ty = 0) {
+  if (!img) return;
+  const px = (pivot[0] - 0.5) * w;
+  const py = (pivot[1] - 0.94) * h;
+  ctx.save();
+  ctx.translate(px + tx, py + ty);
+  ctx.rotate(rotRad);
+  ctx.scale(scaleX, scaleY);
+  ctx.translate(-px, -py);
+  ctx.drawImage(img, -0.5 * w, -0.94 * h, w, h);
+  ctx.restore();
+}
+
+function drawHierarchicalCharacter(ch, st, t, partnerPos, lighting) {
+  const parts = ch.parts || {};
+  const h = ch.render_height || 460;
+  const w = h; // canonical 1024x1024 square rigs
+  const facing = (st.facing || 1) >= 0 ? 1 : -1;
+  const flipX = (ch.native_facing === "left" ? -1 : 1) * facing;
+  const ph = ch.phase || 0;
+
+  const walk = st.walk_speed || 0;
+  const wp = t * 7.8 + ph;
+  const walkBob = walk > 0.05 ? Math.abs(Math.sin(wp)) * 12 * walk : 0;
+  const yLift = (st.jump_y || 0) + walkBob;
+  const breath = Math.sin(t * 2.6 + ph) * 0.015;
+  const sy = clamp(1.0 + (st.squash_y || 0) + breath + (walk > 0.05 ? Math.sin(wp * 2) * 0.025 * walk : 0), 0.82, 1.22);
+  const sx = 1.0 / Math.sqrt(sy);
+
+  // Smooth phoneme-aligned facial performance track
+  const fc = evalTrack(ch.facial_track, t, { open: 0, wide: 0, round: 0, cheek: 0.1, brow: 0, bilabial: 0, dental: 0, viseme: "X" });
+  const isSpeaking = (fc.open > 0.07 || fc.bilabial > 0.5 || fc.dental > 0.5);
+
+  // 1. Grounded Directional Contact Shadow
+  const shRgb = (lighting && lighting.shadow_rgb) || [18, 20, 30];
+  const keyX = (lighting && lighting.key_light_xy && lighting.key_light_xy[0]) || 0.5;
+  const shDx = (0.5 - keyX) * 48;
+  const shScale = clamp(1.0 - yLift / 260, 0.42, 1.0);
+  ctx.save();
+  ctx.translate(st.x + shDx * 0.5, st.y + 4);
+  const sg = ctx.createRadialGradient(0, 0, 12, 0, 0, w * 0.30 * shScale);
+  sg.addColorStop(0, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0.52)`);
+  sg.addColorStop(0.65, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0.22)`);
+  sg.addColorStop(1, `rgba(${shRgb[0]},${shRgb[1]},${shRgb[2]},0)`);
+  ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.34 * shScale, 18 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Root Transform (grounded at feet)
+  ctx.save();
+  ctx.translate(st.x, st.y - yLift);
+  ctx.scale(flipX, 1);
+  ctx.scale(sx, sy);
+
+  const hipPiv = (parts.torso && parts.torso.pivot) || [0.5, 0.76];
+  const torsoLean = (st.lean_rad || 0) * flipX + Math.sin(t * 1.7 + ph) * 0.018;
+
+  // LAYER A: Character-Specific Appendages (e.g. Pip's wings! Lively flutter anchored cleanly behind torso!)
+  const flutterAmp = (isSpeaking || (st.jump_y || 0) > 5) ? 0.095 : 0.045;
+  const flutter = Math.sin(t * (isSpeaking ? 10.5 : 4.8) + ph) * flutterAmp;
+  if (parts.left_appendage && IMAGES[ch.char_id + "_left_appendage"]) {
+    const lp = [clamp(parts.left_appendage.pivot[0] + 0.04, 0.1, 0.52), parts.left_appendage.pivot[1]];
+    drawPartRotated(IMAGES[ch.char_id + "_left_appendage"], lp, -flutter + torsoLean * 0.6, w, h, 1.0 + Math.abs(flutter) * 0.10, 1.0);
+  }
+  if (parts.right_appendage && IMAGES[ch.char_id + "_right_appendage"]) {
+    const rp = [clamp(parts.right_appendage.pivot[0] - 0.04, 0.48, 0.9), parts.right_appendage.pivot[1]];
+    drawPartRotated(IMAGES[ch.char_id + "_right_appendage"], rp, flutter + torsoLean * 0.6, w, h, 1.0 + Math.abs(flutter) * 0.10, 1.0);
+  }
+
+  // LAYER B: Articulated Legs (walk stride rotation & foot-roll lift!)
+  const legStride = walk > 0.05 ? Math.sin(wp) * 0.24 * walk : 0;
+  if (parts.left_leg && IMAGES[ch.char_id + "_left_leg"]) {
+    const liftL = walk > 0.05 ? Math.max(0, -Math.cos(wp)) * 12 * walk : 0;
+    drawPartRotated(IMAGES[ch.char_id + "_left_leg"], parts.left_leg.pivot, legStride, w, h, 1, 1, 0, -liftL);
+  }
+  if (parts.right_leg && IMAGES[ch.char_id + "_right_leg"]) {
+    const liftR = walk > 0.05 ? Math.max(0, Math.cos(wp)) * 12 * walk : 0;
+    drawPartRotated(IMAGES[ch.char_id + "_right_leg"], parts.right_leg.pivot, -legStride, w, h, 1, 1, 0, -liftR);
+  }
+
+  // HIERARCHICAL UPPER-BODY GROUP (pivots around hip -> Torso + Arms + Head move together!)
+  const hx = (hipPiv[0] - 0.5) * w;
+  const hy = (hipPiv[1] - 0.94) * h;
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(torsoLean);
+  ctx.translate(-hx, -hy);
+
+  // LAYER C: Torso (subtle breathing expansion!)
+  if (parts.torso && IMAGES[ch.char_id + "_torso"]) {
+    drawPartRotated(IMAGES[ch.char_id + "_torso"], hipPiv, 0, w, h, 1.0 + breath * 1.1, 1.0 + breath * 0.5);
+  }
+
+  // LAYER D: Articulated Arms (Expressive gestures synced to speaking, surprise, joy & walk!)
+  const gest = st.gesture || 0;
+  const speakGest = isSpeaking ? Math.sin(t * 6.5 + ph) * 0.16 * clamp(fc.open + 0.35, 0, 1) : 0;
+  const lArmRot = (st.arm_l_rot || 0) - gest * 0.32 - speakGest - legStride * 0.65;
+  const rArmRot = (st.arm_r_rot || 0) + gest * 0.38 + speakGest * 1.15 + legStride * 0.65;
+  if (parts.left_arm && IMAGES[ch.char_id + "_left_arm"]) {
+    drawPartRotated(IMAGES[ch.char_id + "_left_arm"], parts.left_arm.pivot, lArmRot, w, h);
+  }
+  if (parts.right_arm && IMAGES[ch.char_id + "_right_arm"]) {
+    drawPartRotated(IMAGES[ch.char_id + "_right_arm"], parts.right_arm.pivot, rArmRot, w, h);
+  }
+
+  // LAYER E: Articulated Head (Independent nod, tilt, listening reaction + Local Jaw/Cheek Mesh!)
+  const headPiv = (parts.head && parts.head.pivot) || [0.5, 0.38];
+  const headBox = (parts.head && parts.head.box) || [0.3, 0.1, 0.7, 0.42];
+  const nod = (st.head_nod || 0) + (isSpeaking ? Math.sin(t * 5.4 + ph) * 0.045 * fc.open : 0);
+  const headRot = (st.head_tilt || 0) * flipX + nod;
+  const pxH = (headPiv[0] - 0.5) * w;
+  const pyH = (headPiv[1] - 0.94) * h;
+
+  ctx.save();
+  ctx.translate(pxH, pyH);
+  ctx.rotate(headRot);
+  ctx.translate(-pxH, -pyH);
+
+  const headImg = IMAGES[ch.char_id + "_head_clean"] || IMAGES[ch.char_id + "_head"];
+  const lm = ch.landmarks || {};
+  const emo = st.emotion || "warm";
+  const browLift = clamp((fc.brow || 0) * 0.8 + (emo === "surprised" ? 0.95 : (emo === "delighted" ? 0.35 : 0)), 0, 1.2);
+  if (headImg) {
+    drawDeformedHead(headImg, headBox, lm, w, h, fc.open || 0, fc.cheek || 0, browLift);
+  }
+
+  // LAYER F: Expressive Close-Up Facial Acting (Phoneme Mouth, Painted Brow Mesh, Blinks, Eye Contact!)
+  const faceRgb = ch.face_fill_rgb || [235, 200, 170];
+  const inkRgb = ch.ink_outline_rgb || [42, 32, 46];
+  const inkCol = `rgb(${inkRgb[0]},${inkRgb[1]},${inkRgb[2]})`;
+  const darkInk = `rgb(${Math.max(20, Math.round(inkRgb[0] * 0.45))},${Math.max(16, Math.round(inkRgb[1] * 0.45))},${Math.max(20, Math.round(inkRgb[2] * 0.45))})`;
+  const er = (lm.eye_radius || 0.024) * w;
+
+  // 1. Phoneme-Aligned Coarticulated Mouth (rendered over clean inpainted mouth base -> ZERO double mouth!)
+  if (lm.mouth_center) {
+    const mx = (lm.mouth_center[0] - 0.5) * w;
+    const my = (lm.mouth_center[1] - 0.94) * h + (fc.open || 0) * h * 0.010;
+    const openA = fc.open || 0;
+    const wideA = fc.wide || 0;
+    const roundA = fc.round || 0;
+    const bilab = fc.bilabial || 0;
+    const dental = fc.dental || 0;
+
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.strokeStyle = darkInk;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    if (bilab > 0.5) {
+      // Clean pressed bilabial (P / B / M)
+      const mw = er * 1.15;
+      ctx.lineWidth = Math.max(2.6, er * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(-mw, 0); ctx.quadraticCurveTo(0, 2.5, mw, 0);
+      ctx.stroke();
+    } else if (openA < 0.08) {
+      // Warm living closed smile (scales gently with emotion)
+      const mw = er * (emo === "surprised" ? 0.65 : (emo === "delighted" ? 1.55 : 1.32));
+      ctx.lineWidth = Math.max(2.6, er * 0.23);
+      if (emo === "surprised") {
+        ctx.fillStyle = "#5A212E";
+        ctx.beginPath(); ctx.ellipse(0, 2, er * 0.45, er * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        const curve = emo === "delighted" ? er * 0.72 : er * 0.46;
+        ctx.beginPath();
+        ctx.moveTo(-mw, -2); ctx.quadraticCurveTo(0, curve, mw, -2);
+        ctx.stroke();
+      }
+    } else {
+      // Continuous coarticulated open mouth (A/D open jaw, E wide smile, G/O rounded, F dental bite!)
+      const mw = er * (1.28 + 0.55 * wideA - 0.48 * roundA);
+      const mh = Math.max(4.5, er * (0.35 + 1.18 * openA));
+      ctx.save();
+      ctx.beginPath();
+      if (roundA > 0.55) {
+        ctx.ellipse(0, mh * 0.15, mw * 0.85, mh * 0.82, 0, 0, Math.PI * 2);
+      } else {
+        ctx.moveTo(-mw, -mh * 0.18);
+        ctx.quadraticCurveTo(0, -mh * 0.36 + (emo === "delighted" ? 2 : 0), mw, -mh * 0.18);
+        ctx.bezierCurveTo(mw * 0.92, mh * 1.12, -mw * 0.92, mh * 1.12, -mw, -mh * 0.18);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#5B1E2C"; ctx.fill(); ctx.clip();
+      // Soft painted tongue
+      ctx.fillStyle = "#E87A8E";
+      ctx.beginPath(); ctx.ellipse(0, mh * 0.72, mw * 0.62, mh * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+      // Upper teeth (especially crisp on F/V dental bite & E/D open vowels!)
+      if (dental > 0.5 || openA > 0.25) {
+        ctx.fillStyle = "#FFFDF6";
+        ctx.fillRect(-mw * 0.72, -mh * 0.42, mw * 1.44, dental > 0.5 ? mh * 0.52 : mh * 0.32);
+      }
+      ctx.restore();
+      ctx.lineWidth = Math.max(2.5, er * 0.22);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 2. Painted eyebrows are deformed organically on the head mesh above (no drawn double-brows!)
+
+  // 3. Natural Blinking, Joyful ^ ^ Eyes & Subtle Eye-Contact Gaze Highlight!
+  const bc = (t + ph * 1.7) % 3.1;
+  const blink = (bc > 2.94) ? Math.sin(((bc - 2.94) / 0.16) * Math.PI) : 0;
+  if (lm.left_eye && lm.right_eye) {
+    for (const ek of ["left_eye", "right_eye"]) {
+      const ex = (lm[ek][0] - 0.5) * w;
+      const ey = (lm[ek][1] - 0.94) * h - (fc.cheek || 0) * er * 0.10;
+      if (blink > 0.22 || emo === "delighted") {
+        ctx.save(); ctx.translate(ex, ey);
+        const cov = emo === "delighted" ? 1.0 : blink;
+        const eg = ctx.createRadialGradient(0, 0, er * 0.35, 0, 0, er * 1.45);
+        eg.addColorStop(0, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},${(0.97 * cov).toFixed(2)})`);
+        eg.addColorStop(0.75, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},${(0.84 * cov).toFixed(2)})`);
+        eg.addColorStop(1, `rgba(${faceRgb[0]},${faceRgb[1]},${faceRgb[2]},0)`);
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.arc(0, 0, er * 1.45, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = darkInk; ctx.lineWidth = Math.max(2.8, er * 0.25); ctx.lineCap = "round";
+        ctx.beginPath();
+        if (emo === "delighted") {
+          ctx.arc(0, er * 0.28, er * 0.88, Math.PI * 1.14, Math.PI * 1.86);
+        } else {
+          ctx.arc(0, -er * 0.08, er * 0.85, Math.PI * 0.12, Math.PI * 0.88);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (partnerPos) {
+        // Subtle living specular catchlight shifted toward speaking partner (eye contact!)
+        const dx = (partnerPos.x - st.x) * flipX;
+        const dy = partnerPos.y - (st.y - h * 0.72);
+        const l = Math.hypot(dx, dy) + 1e-4;
+        const gx = clamp((dx / l) * er * 0.26, -er * 0.28, er * 0.28);
+        const gy = clamp((dy / l) * er * 0.18, -er * 0.20, er * 0.20);
+        ctx.fillStyle = "rgba(255, 253, 240, 0.82)";
+        ctx.beginPath(); ctx.arc(ex + gx, ey + gy - er * 0.15, Math.max(2.2, er * 0.19), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  ctx.restore(); // end head
+  ctx.restore(); // end upper-body
+  ctx.restore(); // end root
+}
+
+function drawAtmosphericEffects(lighting, cam, t) {
+  const kr = (lighting && lighting.key_light_rgb) || [245, 215, 160];
+  const kx = ((lighting && lighting.key_light_xy && lighting.key_light_xy[0]) || 0.5) * 1920;
+  const ky = ((lighting && lighting.key_light_xy && lighting.key_light_xy[1]) || 0.2) * 1080;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < 3; i++) {
+    const bx = kx - 180 + i * 195 - cam.x * 0.18;
+    const pulse = 0.055 + 0.018 * Math.sin(t * 1.2 + i * 1.7);
+    const grd = ctx.createLinearGradient(bx, ky, bx - 220, 1080);
+    grd.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},${(pulse * 1.5).toFixed(3)})`);
+    grd.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.moveTo(bx - 42, 0); ctx.lineTo(bx + 70, 0);
+    ctx.lineTo(bx - 85, 1080); ctx.lineTo(bx - 295, 1080);
+    ctx.closePath(); ctx.fill();
+  }
+  for (let i = 0; i < 26; i++) {
+    const mx = ((i * 211 + t * (10 + (i % 5) * 3.5) - cam.x * 0.25) % 1960 + 1960) % 1960 - 20;
+    const my = 160 + ((i * 137) % 740) + Math.sin(t * 1.4 + i) * 22;
+    const a = 0.24 + 0.52 * Math.abs(Math.sin(t * 2.1 + i * 1.3));
+    const r = (i % 4 === 0) ? 5.2 : 3.0;
+    const mg = ctx.createRadialGradient(mx, my, 0.5, mx, my, r * 2.4);
+    mg.addColorStop(0, `rgba(${kr[0]},${kr[1]},${kr[2]},${a.toFixed(2)})`);
+    mg.addColorStop(1, `rgba(${kr[0]},${kr[1]},${kr[2]},0)`);
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(mx, my, r * 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+window.loadScene = async function(scene) {
+  SCENE = scene;
+  const loads = [];
+  const env = scene.environment || {};
+  for (const key of ["layer_far_url", "layer_mid_url", "layer_fore_url"]) {
+    if (env[key]) loads.push(loadImg(env[key]).then(im => { IMAGES[key] = im; }));
+  }
+  for (const ch of (scene.characters || [])) {
+    const parts = ch.parts || {};
+    for (const [pk, pinfo] of Object.entries(parts)) {
+      if (pinfo.url) loads.push(loadImg(pinfo.url).then(im => { IMAGES[ch.char_id + "_" + pk] = im; }));
+      if (pinfo.clean_mouth_url) loads.push(loadImg(pinfo.clean_mouth_url).then(im => { IMAGES[ch.char_id + "_head_clean"] = im; }));
+    }
+  }
+  await Promise.all(loads);
+  window.renderFrame(0);
+};
+
+window.renderFrame = function(t) {
+  if (!SCENE) return;
+  // Multi-cut cinematic shot selector (Medium Two-Shot / Speaker Close-Ups / Reaction Shots!)
+  let shot = (SCENE.shots && SCENE.shots[0]) || { t_start: 0, t_end: 15, camera: [{ t: 0, x: 0, y: 0, zoom: 1.05 }] };
+  let localT = t;
+  for (const s of (SCENE.shots || [])) {
+    if (t >= s.t_start && t <= s.t_end + 0.001) { shot = s; localT = t - s.t_start; break; }
+  }
+  const cam = evalTrack(shot.camera, localT, { x: 0, y: 0, zoom: 1.05 });
+  const env = SCENE.environment || {};
+  const lighting = env.lighting || {};
+
+  ctx.clearRect(0, 0, 1920, 1080);
+
+  // Layer 1: Far Painted Backdrop (0.30x smooth parallax)
+  if (IMAGES.layer_far_url) {
+    ctx.save();
+    const zFar = 1.0 + (cam.zoom - 1.0) * 0.55;
+    ctx.translate(960, 540); ctx.scale(zFar * 1.04, zFar * 1.04);
+    ctx.translate(-960 - cam.x * 0.30, -540 - cam.y * 0.30);
+    ctx.drawImage(IMAGES.layer_far_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  // Layer 2: Midground Stage + Hierarchically Articulated Characters
+  ctx.save();
+  ctx.translate(960, 540); ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-960 - cam.x, -540 - cam.y);
+
+  if (IMAGES.layer_mid_url) {
+    ctx.drawImage(IMAGES.layer_mid_url, 0, 0, 1920, 1080);
+  }
+
+  // Evaluate all character states first so eye contact tracks partner's live head position!
+  const states = {};
+  for (const ch of (SCENE.characters || [])) {
+    states[ch.char_id] = evalTrack(ch.keyframes, t, {
+      x: 960, y: 920, facing: 1, walk_speed: 0, squash_y: 0, lean_rad: 0,
+      head_tilt: 0, head_nod: 0, jump_y: 0, gesture: 0, arm_l_rot: 0, arm_r_rot: 0, emotion: "warm",
+    });
+  }
+  const cids = Object.keys(states);
+  for (let i = 0; i < (SCENE.characters || []).length; i++) {
+    const ch = SCENE.characters[i];
+    const otherId = cids[(i + 1) % cids.length];
+    const partner = otherId && states[otherId] ? { x: states[otherId].x, y: states[otherId].y - 300 } : null;
+    drawHierarchicalCharacter(ch, states[ch.char_id], t, partner, lighting);
+  }
+  ctx.restore();
+
+  // Volumetric Light Shafts & Drifting Fireflies
+  drawAtmosphericEffects(lighting, cam, t);
+
+  // Layer 3: Foreground Framing Foliage (1.32x parallax)
+  if (IMAGES.layer_fore_url) {
+    ctx.save();
+    const zFore = 1.0 + (cam.zoom - 1.0) * 1.15;
+    ctx.translate(960, 540); ctx.scale(zFore * 1.03, zFore * 1.03);
+    ctx.translate(-960 - cam.x * 1.32, -540 - cam.y * 1.20);
+    ctx.drawImage(IMAGES.layer_fore_url, 0, 0, 1920, 1080);
+    ctx.restore();
+  }
+
+  // Subtle cohesive ambient glaze
+  const amb = lighting.ambient_rgb || [220, 200, 175];
+  ctx.fillStyle = `rgba(${amb[0]},${amb[1]},${amb[2]},0.05)`;
+  ctx.fillRect(0, 0, 1920, 1080);
+};
+</script>
+</body>
+</html>
